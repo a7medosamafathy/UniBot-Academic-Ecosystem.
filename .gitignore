@@ -1,0 +1,54 @@
+# ─── Secrets (keep locally, never commit) ───
+.env
+.env.*
+!.env.example
+
+# ─── Virtual environment (keep locally, never commit) ───
+venv/
+.venv/
+
+# ─── Cursor / agent tooling ───
+.cursor/
+.agents/
+
+# ─── Python bytecode ───
+__pycache__/
+*.py[cod]
+*.pyc
+*$py.class
+
+# ─── Logs & temporary output ───
+*.log
+*.txt
+!requirements.txt
+
+# ─── Temporary runtime data ───
+temp_data/
+temp_pdf/
+
+# ─── Local databases ───
+*.db
+*.sqlite
+*.sqlite3
+
+# ─── OS / IDE ───
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# ─── Python packaging & test caches ───
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ─── Project-generated artifacts ───
+data/gradebooks/
+*.faiss
+faiss_index/
+vector_stores/
+.gemini/

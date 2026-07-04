@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRS — Advanced Academic Micro-Services Ecosystem (UniBot)</title>
+  <style>
+    /* ─── Design tokens (Telegram Bot + FastAPI dark academic theme) ─── */
+    :root {
+      --bg-deep: #0a1628;
+      --bg-main: #0f1f38;
+      --bg-card: #152a4a;
+      --bg-sidebar: #0c1a30;
+      --bg-sidebar-hover: #1a3358;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(245, 166, 35, 0.35);
+      --text-primary: #f4f7fb;
+      --text-secondary: #a8b8d0;
+      --text-muted: #6b7f9e;
+      --accent-gold: #f5a623;
+      --accent-orange: #e8872b;
+      --accent-glow: rgba(245, 166, 35, 0.15);
+      --telegram-blue: #2aabee;
+      --fastapi-teal: #009688;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --sidebar-width: 300px;
+      --header-height: 0px;
+      --transition: 0.2s ease;
+      --font-sans: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Cascadia Code', 'Consolas', monospace;
+      --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 1.5rem;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      line-height: 1.65;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grid texture on main background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── App shell ─── */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─── Sticky sidebar ─── */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      align-self: flex-start;
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      height: 100vh;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 100;
+    }
+
+    .sidebar-brand {
+      padding: 1.25rem 1.25rem 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--bg-deep);
+      background: linear-gradient(135deg, var(--accent-gold), var(--accent-orange));
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.6rem;
+    }
+
+    .sidebar-brand h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+    }
+
+    .sidebar-brand p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem 0 1.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-gold) transparent;
+    }
+
+    .sidebar-nav::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .sidebar-nav::-webkit-scrollbar-thumb {
+      background: var(--accent-gold);
+      border-radius: 4px;
+    }
+
+    .nav-group {
+      margin-bottom: 0.25rem;
+    }
+
+    .nav-group-title {
+      display: block;
+      padding: 0.55rem 1.25rem 0.35rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+    }
+
+    .nav-group-title a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .nav-group-title a:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-link {
+      display: block;
+      padding: 0.4rem 1.25rem 0.4rem 1.75rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-left: 3px solid transparent;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+
+    .nav-link:hover {
+      background: var(--bg-sidebar-hover);
+      color: var(--text-primary);
+      border-left-color: var(--accent-gold);
+    }
+
+    .nav-link.active {
+      background: var(--accent-glow);
+      color: var(--accent-gold);
+      border-left-color: var(--accent-gold);
+      font-weight: 600;
+    }
+
+    .sidebar-footer {
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .tech-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+
+    .tech-pill {
+      font-size: 0.62rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+      background: rgba(42, 171, 238, 0.12);
+      color: var(--telegram-blue);
+      border: 1px solid rgba(42, 171, 238, 0.25);
+    }
+
+    .tech-pill.mongo {
+      background: rgba(0, 150, 136, 0.12);
+      color: #4db6ac;
+      border-color: rgba(0, 150, 136, 0.25);
+    }
+
+    /* ─── Main content ─── */
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      padding: 2rem 2.5rem 4rem;
+      max-width: 960px;
+    }
+
+    /* ─── Document header card ─── */
+    .doc-header {
+      background: linear-gradient(145deg, var(--bg-card) 0%, #1a3055 100%);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-lg);
+      padding: 2.25rem 2.5rem;
+      margin-bottom: 2.5rem;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .doc-header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 200px;
+      height: 200px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .doc-header .doc-type {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      margin-bottom: 0.75rem;
+    }
+
+    .doc-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 0.35rem;
+      max-width: 36rem;
+    }
+
+    .doc-header .subtitle {
+      font-size: 1.05rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin-bottom: 1.5rem;
+    }
+
+    .doc-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .meta-item {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .meta-item .label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .meta-item .value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .version-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: linear-gradient(135deg, var(--accent-gold), var(--accent-orange));
+      color: var(--bg-deep);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      margin-top: 1.25rem;
+    }
+
+    .version-badge::before {
+      content: '●';
+      font-size: 0.5rem;
+    }
+
+    /* ─── Section blocks ─── */
+    .section-block {
+      margin-bottom: 2.5rem;
+      scroll-margin-top: 1rem;
+    }
+
+    .section-block > .section-heading {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      padding-bottom: 0.65rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 2px solid var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .section-block > .section-heading .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2rem;
+      height: 2rem;
+      background: var(--accent-glow);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+    }
+
+    /* ─── Subsection cards ─── */
+    .subsection-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      box-shadow: var(--shadow-card);
+      transition: border-color var(--transition);
+    }
+
+    .subsection-card:hover {
+      border-color: rgba(245, 166, 35, 0.2);
+    }
+
+    .subsection-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    .subsection-card h3 .id-tag {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+  .subsection-card h4 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 1.1rem 0 0.5rem;
+    }
+
+    .placeholder-body {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    .placeholder-body p {
+      margin-bottom: 0.75rem;
+    }
+
+    .placeholder-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 1.25rem 1.5rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .placeholder-box strong {
+      color: var(--accent-gold);
+      font-style: normal;
+      font-weight: 600;
+    }
+
+    /* Feature cards in Section 4 */
+    .feature-card {
+      border-left: 3px solid var(--accent-gold);
+    }
+
+    .feature-card .feature-ar {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      direction: rtl;
+      text-align: right;
+      margin-top: -0.35rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .req-list-placeholder {
+      list-style: none;
+      margin-top: 0.75rem;
+    }
+
+    .req-list-placeholder li {
+      padding: 0.45rem 0;
+      padding-left: 1.25rem;
+      position: relative;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .req-list-placeholder li::before {
+      content: 'REQ-';
+      position: absolute;
+      left: 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent-orange);
+    }
+
+    /* Appendix styling */
+    .appendix-block .section-heading {
+      border-bottom-color: var(--telegram-blue);
+    }
+
+    .appendix-block .section-heading .section-num {
+      color: var(--telegram-blue);
+      border-color: rgba(42, 171, 238, 0.35);
+      background: rgba(42, 171, 238, 0.1);
+    }
+
+    /* Mobile: collapsible sidebar hint */
+    @media (max-width: 900px) {
+      .app-shell {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        position: relative;
+        width: 100%;
+        min-width: 100%;
+        height: auto;
+        max-height: 45vh;
+      }
+
+      .main-content {
+        padding: 1.5rem 1.25rem 3rem;
+      }
+
+      .doc-header {
+        padding: 1.5rem;
+      }
+
+      .doc-header h1 {
+        font-size: 1.35rem;
+      }
+    }
+
+    /* ─── Populated SRS content typography ─── */
+    .content-body { font-size: 0.92rem; color: var(--text-secondary); }
+    .content-body p { margin-bottom: 0.85rem; }
+    .content-body p:last-child { margin-bottom: 0; }
+    .content-body strong { color: var(--text-primary); font-weight: 600; }
+    .content-body code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      background: rgba(245, 166, 35, 0.12);
+      color: var(--accent-gold);
+      padding: 0.12em 0.4em;
+      border-radius: 4px;
+      border: 1px solid rgba(245, 166, 35, 0.2);
+    }
+    .content-body ul, .content-body ol { margin: 0.5rem 0 0.85rem 1.25rem; }
+    .content-body li { margin-bottom: 0.4rem; }
+    .content-body h5 { font-size: 0.88rem; color: var(--text-muted); font-weight: 600; margin: 1rem 0 0.5rem; }
+    .priority-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 4px;
+      margin-bottom: 0.75rem;
+    }
+    .priority-high { background: rgba(245, 166, 35, 0.2); color: var(--accent-gold); border: 1px solid var(--border-accent); }
+    .priority-critical { background: rgba(232, 87, 43, 0.25); color: #ff8c5a; border: 1px solid rgba(232, 87, 43, 0.4); }
+    .priority-medium { background: rgba(42, 171, 238, 0.15); color: var(--telegram-blue); border: 1px solid rgba(42, 171, 238, 0.3); }
+    .seq-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0.75rem 0 1rem;
+    }
+    .seq-table th, .seq-table td {
+      border: 1px solid var(--border-subtle);
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    .seq-table th { background: rgba(0, 0, 0, 0.25); color: var(--accent-gold); font-weight: 600; }
+    .seq-table td { color: var(--text-secondary); }
+    .req-item {
+      background: rgba(0, 0, 0, 0.2);
+      border-left: 3px solid var(--accent-orange);
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.65rem;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .req-item .req-id {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      display: block;
+      margin-bottom: 0.35rem;
+    }
+    .req-item p { margin: 0; font-size: 0.88rem; }
+    .arch-diagram, .state-diagram {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.45;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      white-space: pre;
+      color: var(--text-muted);
+      margin: 1rem 0;
+    }
+    .glossary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+    }
+    .glossary-table th, .glossary-table td {
+      border: 1px solid var(--border-subtle);
+      padding: 0.6rem 0.75rem;
+      vertical-align: top;
+    }
+    .glossary-table th { background: rgba(42, 171, 238, 0.1); color: var(--telegram-blue); width: 28%; }
+    .highlight-fix {
+      background: var(--accent-glow);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+      margin: 0.75rem 0;
+      font-size: 0.88rem;
+    }
+    .highlight-fix strong { color: var(--accent-gold); }
+    .func-domain { margin-bottom: 1rem; }
+    .func-domain h5 { color: var(--accent-gold); margin-bottom: 0.4rem; }
+
+    /* ─── Print: black & white (screen styles unchanged above) ─── */
+    @media print {
+      *, *::before, *::after {
+        -webkit-print-color-adjust: economy;
+        print-color-adjust: economy;
+        box-shadow: none !important;
+        text-shadow: none !important;
+      }
+
+      html, body {
+        background: #fff !important;
+        color: #000 !important;
+        font-size: 11pt;
+        line-height: 1.4;
+      }
+
+      body, body * {
+        color: #000 !important;
+      }
+
+      /* Hide purely decorative / non-content chrome */
+      body::before,
+      .doc-header::before,
+      .version-badge::before,
+      .sidebar,
+      .id-tag,
+      script {
+        display: none !important;
+      }
+
+      .app-shell {
+        display: block;
+      }
+
+      .main-content {
+        max-width: 100%;
+        padding: 0;
+        margin: 0;
+      }
+
+      /* Page structure: white or light gray + visible borders */
+      .doc-header,
+      .subsection-card,
+      .meta-item,
+      .req-item,
+      .highlight-fix,
+      .arch-diagram,
+      .state-diagram,
+      .placeholder-box,
+      .priority-badge,
+      .version-badge {
+        background: #fff !important;
+        border: 1px solid #000 !important;
+        box-shadow: none !important;
+      }
+
+      .meta-item,
+      .req-item,
+      .highlight-fix,
+      .arch-diagram,
+      .state-diagram,
+      .seq-table th,
+      .glossary-table th {
+        background: #f0f0f0 !important;
+      }
+
+      .subsection-card,
+      .feature-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border-left: 1px solid #000 !important;
+      }
+
+      .section-block > .section-heading {
+        border-bottom: 2px solid #000 !important;
+        color: #000 !important;
+      }
+
+      .section-block > .section-heading .section-num,
+      .appendix-block .section-heading .section-num {
+        background: #f0f0f0 !important;
+        border: 1px solid #000 !important;
+        color: #000 !important;
+      }
+
+      .appendix-block .section-heading {
+        border-bottom-color: #000 !important;
+      }
+
+      .doc-header .doc-type,
+      .feature-card .feature-ar,
+      .func-domain h5,
+      .highlight-fix strong,
+      .req-item .req-id,
+      .content-body strong,
+      .content-body h5 {
+        color: #000 !important;
+      }
+
+      .seq-table th,
+      .seq-table td,
+      .glossary-table th,
+      .glossary-table td {
+        border: 1px solid #000 !important;
+        color: #000 !important;
+      }
+
+      /* Inline code: readable on B&W */
+      code,
+      .content-body code,
+      .req-item .req-id {
+        background: #eee !important;
+        border: 1px solid #999 !important;
+        color: #000 !important;
+      }
+
+      /* Links: black text + URL for external references */
+      a,
+      a:visited {
+        color: #000 !important;
+        text-decoration: underline;
+      }
+
+      a[href^="http"]::after {
+        content: " (" attr(href) ")";
+        font-size: 0.85em;
+        font-weight: normal;
+        text-decoration: none;
+      }
+
+      pre.arch-diagram,
+      pre.state-diagram {
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        overflow: visible;
+      }
+
+      .section-block {
+        page-break-inside: avoid;
+      }
+
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+
+      table {
+        page-break-inside: auto;
+      }
+
+      tr {
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ═══════════════════ STICKY LEFT SIDEBAR ═══════════════════ -->
+  <aside class="sidebar" aria-label="SRS navigation">
+    <div class="sidebar-brand">
+      <span class="badge">IEEE 830 · SRS</span>
+      <h2>UniBot Academic Ecosystem</h2>
+      <p>Software Requirements Specification</p>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Table of contents">
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#doc-header">Document Header</a></span>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-1">1. Introduction</a></span>
+        <a class="nav-link" href="#section-1-1">1.1 Purpose</a>
+        <a class="nav-link" href="#section-1-2">1.2 Document Conventions</a>
+        <a class="nav-link" href="#section-1-3">1.3 Intended Audience</a>
+        <a class="nav-link" href="#section-1-4">1.4 Product Scope</a>
+        <a class="nav-link" href="#section-1-5">1.5 References</a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-2">2. Overall Description</a></span>
+        <a class="nav-link" href="#section-2-1">2.1 Product Perspective</a>
+        <a class="nav-link" href="#section-2-2">2.2 Product Functions</a>
+        <a class="nav-link" href="#section-2-3">2.3 User Classes</a>
+        <a class="nav-link" href="#section-2-4">2.4 Operating Environment</a>
+        <a class="nav-link" href="#section-2-5">2.5 Design Constraints</a>
+        <a class="nav-link" href="#section-2-6">2.6 User Documentation</a>
+        <a class="nav-link" href="#section-2-7">2.7 Assumptions</a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-3">3. External Interfaces</a></span>
+        <a class="nav-link" href="#section-3-1">3.1 User Interfaces</a>
+        <a class="nav-link" href="#section-3-2">3.2 Hardware Interfaces</a>
+        <a class="nav-link" href="#section-3-3">3.3 Software Interfaces</a>
+        <a class="nav-link" href="#section-3-4">3.4 Communications</a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-4">4. System Features</a></span>
+        <a class="nav-link" href="#section-4-1">4.1 Faculty Directory</a>
+        <a class="nav-link" href="#section-4-2">4.2 Professor Inbox</a>
+        <a class="nav-link" href="#section-4-3">4.3 Deadlines Engine</a>
+        <a class="nav-link" href="#section-4-4">4.4 JobQueue Alerts</a>
+        <a class="nav-link" href="#section-4-5">4.5 Campus Activities</a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-5">5. Nonfunctional Req.</a></span>
+        <a class="nav-link" href="#section-5-1">5.1 Performance</a>
+        <a class="nav-link" href="#section-5-2">5.2 Safety</a>
+        <a class="nav-link" href="#section-5-3">5.3 Security</a>
+        <a class="nav-link" href="#section-5-4">5.4 Quality Attributes</a>
+        <a class="nav-link" href="#section-5-5">5.5 Business Rules</a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#section-6">6. Other Requirements</a></span>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#appendix-a">Appendix A</a></span>
+        <a class="nav-link" href="#appendix-a">A. Glossary</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#appendix-b">Appendix B</a></span>
+        <a class="nav-link" href="#appendix-b">B. Analysis Models</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title"><a href="#appendix-c">Appendix C</a></span>
+        <a class="nav-link" href="#appendix-c">C. TBD List</a>
+      </div>
+
+    </nav>
+
+    <div class="sidebar-footer">
+      FCAI · Assiut University
+      <div class="tech-pills">
+        <span class="tech-pill">FastAPI</span>
+        <span class="tech-pill mongo">MongoDB</span>
+        <span class="tech-pill">Telegram Bot</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══════════════════ RIGHT CONTENT AREA ═══════════════════ -->
+  <main class="main-content" role="main">
+
+    <!-- Document Header -->
+    <header class="doc-header" id="doc-header">
+      <p class="doc-type">Software Requirements Specification</p>
+      <h1>Advanced Academic Micro-Services Ecosystem</h1>
+      <p class="subtitle">UniBot — Telegram Bot &amp; FastAPI Graduation Project</p>
+
+      <div class="doc-meta">
+        <div class="meta-item">
+          <div class="label">Prepared by</div>
+          <div class="value">Ahmed Osama Fathy</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Organization</div>
+          <div class="value">FCAI, Assiut University</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Class</div>
+          <div class="value">Class of 2026</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Standard</div>
+          <div class="value">IEEE Std 830-1998</div>
+        </div>
+      </div>
+
+      <span class="version-badge">Version 1.0 Approved</span>
+    </header>
+
+    <!-- ───────────── SECTION 1 ───────────── -->
+    <section class="section-block" id="section-1" aria-labelledby="heading-section-1">
+      <h2 class="section-heading" id="heading-section-1">
+        <span class="section-num">1</span> Introduction
+      </h2>
+
+      <article class="subsection-card" id="section-1-1">
+        <h3>1.1 Purpose <span class="id-tag">#section-1-1</span></h3>
+        <div class="content-body">
+          <p>The purpose of this Software Requirements Specification (SRS) is to establish a formal, verifiable, and implementation-aligned contract between the development team, academic evaluators, and operational stakeholders for <strong>Version 1.0</strong> of the Advanced Academic Micro-Services Ecosystem, herein referred to as <strong>UniBot</strong>. This document defines, with engineering precision, the complete set of <strong>functional requirements</strong>—what the system must do under specified stimuli—and <strong>non-functional requirements</strong>—how the system must behave with respect to performance, reliability, security, usability, and maintainability—for the production-intent release of the platform.</p>
+          <p>Version 1.0 is explicitly scoped as a <strong>dual-runtime academic middleware</strong> comprising three cooperating technical substrates. First, an <strong>asynchronous communication broker</strong> implemented through the <strong>Telegram Bot API</strong> using <code>python-telegram-bot</code> (async <code>Application</code>, <code>ConversationHandler</code> finite-state machines, <code>CallbackQueryHandler</code> pagination, and <code>JobQueue</code> background scheduling registered in <code>post_init()</code>). Second, a <strong>localized high-performance REST API backend</strong> implemented as a <strong>FastAPI ASGI application</strong> (<code>app/main.py</code>) exposing JSON endpoints under the <code>/api</code> namespace and serving Telegram Mini App static assets (<code>grades.html</code>, <code>quiz.html</code>, <code>attendance-live.html</code>). Third, a <strong>unified MongoDB NoSQL persistence cluster</strong> accessed synchronously from FastAPI route handlers and from bot background jobs via <code>app/db/database.py</code> (<code>db_instance</code>).</p>
+          <p>Together, these runtimes orchestrate student and faculty workflows including OTP-linked authentication, QR/GPS attendance, course materials with PDF RAG study mode, professor gradebook management, assignments and quizzes, structured professor messaging, paginated college services, ML-assisted academic risk analytics, lost-and-found broadcasting, and scheduled alert delivery. This SRS is the single authoritative reference for acceptance testing, Faculty of Computers and Artificial Intelligence committee evaluation, and future enhancement baselines. Every requirement stated herein is traceable to concrete modules in the repository unless explicitly marked as deferred or out-of-scope in Section 1.4.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-1-2">
+        <h3>1.2 Document Conventions <span class="id-tag">#section-1-2</span></h3>
+        <div class="content-body">
+          <p>This specification adheres to the linguistic and structural conventions prescribed by <strong>IEEE Std 830-1998</strong> and extends them with project-specific typographical rules derived from the actual UniBot codebase.</p>
+          <p>The modal verbs <strong>SHALL</strong>, <strong>SHOULD</strong>, and <strong>MAY</strong> are used with normative force as defined in IEEE 830: <strong>SHALL</strong> denotes a mandatory requirement whose violation constitutes a specification non-conformance; <strong>SHOULD</strong> denotes a strongly recommended capability that may be deferred only with documented justification; <strong>MAY</strong> denotes an optional capability not required for Version 1.0 acceptance.</p>
+          <p>All code-level constructs—including Python module paths, FastAPI route identifiers, MongoDB collection names, environment variables, Telegram callback-data tokens, and <code>ConversationHandler</code> state constants—are rendered in inline code format. Representative examples include <code>students</code>, <code>professors</code>, <code>deadlines</code>, <code>professor_messages</code>, <code>deadline_reminders</code>, <code>sent_notifications_log</code>, <code>activity_registrations</code>, <code>MONGO_URI</code>, <code>TELEGRAM_BOT_TOKEN</code>, and <code>API_BASE_URL</code>.</p>
+          <p>User-visible bilingual labels are presented in quotation marks when referring to Telegram affordances, for example <code>"📅 المواعيد"</code>, <code>"👨🏫 دليل أعضاء هيئة التدريس"</code>, <code>"📥 صندوق الرسائل الواردة"</code>, <code>"✅ قبول"</code>, <code>"❌ رفض"</code>, and <code>"🔔 تفعيل التنبيه"</code>. English and Arabic variants are denoted as <strong>EN</strong> and <strong>AR</strong> respectively.</p>
+          <p>Parse-mode conventions distinguish <strong>Markdown</strong> (faculty/activity cards via <code>COLLEGE_CARD_PARSE_MODE</code>), <strong>HTML</strong> (deadline cards via <code>reply_html()</code>), and <strong>MarkdownV2</strong> (announcement broadcasts). Section 4 employs domain-prefixed requirement tags (e.g., <code>REQ-Faculty-1</code>, <code>REQ-Inbox-2</code>, <code>REQ-Cron-3</code>) for defense-grade traceability.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-1-3">
+        <h3>1.3 Intended Audience and Reading Suggestions <span class="id-tag">#section-1-3</span></h3>
+        <div class="content-body">
+          <p><strong>Evaluation committee professors</strong> at Assiut University require rigorous demonstration that the graduation project satisfies FCAI software-engineering standards. Committee members should begin with Section <strong>2.1</strong>, proceed to Section <strong>4</strong> for functional traceability, and conclude with Section <strong>5</strong> and <strong>Appendix B</strong>.</p>
+          <p><strong>Software engineers</strong> require precise boundaries between <code>app/bot_runner.py</code>, <code>app/services/*</code>, and <code>app/main.py</code>. Read Section <strong>2.5</strong> before new handlers, Section <strong>3</strong> before API changes, and Section <strong>4</strong> before ConversationHandler state transitions.</p>
+          <p><strong>QA analysts</strong> require stimulus–response definitions for <code>ConversationHandler</code> states (<code>MAIN_MENU</code>, <code>WAITING_FOR_DEPT</code>, <code>EXPECTING_PROF_MESSAGE</code>, <code>PROF_MENU</code>), API contracts (<code>GET /api/student/{telegram_id}/deadlines</code>, <code>POST /api/settings/notifications</code>), and <code>JobQueue</code> behaviors (<code>check_deadlines_job</code>, <code>check_attendance_job</code>, <code>check_lost_found_job</code>, <code>check_academic_risk_job</code>).</p>
+          <p><strong>System administrators</strong> require knowledge of <code>MONGO_URI</code>, Python 3.10+ async runtime, OTP console output from <code>send_otp_email()</code>, <code>DEBUG:</code> inbox traces in <code>show_professor_inbox()</code>, and <code>notifications_enabled</code> in <code>students</code>. Prioritize Sections <strong>2.4</strong>, <strong>2.7</strong>, <strong>3.4</strong>, and <strong>5.2</strong>.</p>
+          <p><strong>Recommended reading path:</strong> (1) Section 2.1 → (2) Section 2.2 → (3) Section 3 → (4) Section 4 → (5) Section 5 → (6) Appendices.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-1-4">
+        <h3>1.4 Product Scope <span class="id-tag">#section-1-4</span></h3>
+        <div class="content-body">
+          <p>Version 1.0 addresses <strong>manual, fragmented, and privacy-invasive coordination</strong> in faculty–student communication at large public universities. Informal channels produce message loss, unbounded professor interruption, inconsistent deadline awareness, and RTL/LTR rendering defects degrading Arabic comprehension.</p>
+          <p>UniBot introduces a <strong>Telegram-native presentation layer</strong> governed by <code>ConversationHandler</code> FSMs and a <strong>FastAPI-mediated persistence layer</strong> transforming chat into <strong>queryable MongoDB documents</strong>. Students authenticate via OTP-linked <code>students.telegram_id</code>; professors via parallel flows into <code>professors</code>.</p>
+          <p><strong>Faculty privacy</strong> is enforced through the Smart Professor Inbox (صندوق الوارد الذكي للأستاذ). Messages are categorized (<code>scientific</code>, <code>absence</code>, <code>grades</code>), rate-limited, and surfaced as grouped inbox cards with transactional buttons. Responses trigger <code>safe_push_notification()</code> gated on <code>notifications_enabled</code>.</p>
+          <div class="highlight-fix">
+            <strong>Custom Fix — Local-Part Email Regex:</strong> <code>_professor_inbox_query()</code> matches <code>{"professor_email": {"$regex": f"^{re.escape(email_lower.split('@')[0])}@", "$options": "i"}}</code> resolving <code>*.fc.edu</code> faculty-directory emails vs <code>*.college.edu</code> professor login emails.
+          </div>
+          <div class="highlight-fix">
+            <strong>Custom Fix — Persistent Notification Log:</strong> <code>sent_notifications_log</code> MongoDB collection replaces in-memory <code>sent_notifications_cache</code>, preventing duplicate deadline pushes after bot restarts (notification amnesia).
+          </div>
+          <div class="highlight-fix">
+            <strong>Custom Fix — RTL/LTR Line Isolation:</strong> <code>format_faculty_card()</code>, <code>format_deadline_card_html()</code>, and <code>format_activity_card_text()</code> place bold Arabic/English labels on one line and escaped Latin values on the next, preventing Telegram bidirectional text corruption.
+          </div>
+          <p><strong>Out of scope:</strong> native iOS/Android apps; registrar ERP integration; production SMTP (console OTP fallback); payment processing; LMS sync; multi-tenant deployment.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-1-5">
+        <h3>1.5 References <span class="id-tag">#section-1-5</span></h3>
+        <div class="content-body">
+          <ol>
+            <li><strong>IEEE Std 830-1998</strong> — Primary structural template.</li>
+            <li><strong>FastAPI Documentation</strong> — ASGI REST design in <code>app/main.py</code>. <a href="https://fastapi.tiangolo.com/">fastapi.tiangolo.com</a></li>
+            <li><strong>python-telegram-bot v20+</strong> — Application, ConversationHandler, JobQueue in <code>bot_runner.py</code>. <a href="https://docs.python-telegram-bot.org/">docs.python-telegram-bot.org</a></li>
+            <li><strong>MongoDB Manual v6.0+</strong> — CRUD, indexing for UniBot collections. <a href="https://www.mongodb.com/docs/manual/">mongodb.com/docs/manual</a></li>
+            <li><strong>Telegram Bot API</strong> — Rate limits, callbacks, Web Apps. <a href="https://core.telegram.org/bots/api">core.telegram.org/bots/api</a></li>
+            <li><strong>Pydantic Settings</strong> — <code>app/core/config.py</code> environment loading.</li>
+            <li><strong>Repository Artifacts</strong> — <code>README.md</code>, <code>seed_db.py</code>, <code>app/db/models.py</code>, <code>SRS_FINAL.md</code>.</li>
+          </ol>
+        </div>
+      </article>
+    </section>
+
+    <!-- ───────────── SECTION 2 ───────────── -->
+    <section class="section-block" id="section-2" aria-labelledby="heading-section-2">
+      <h2 class="section-heading" id="heading-section-2">
+        <span class="section-num">2</span> Overall Description
+      </h2>
+
+      <article class="subsection-card" id="section-2-1">
+        <h3>2.1 Product Perspective <span class="id-tag">#section-2-1</span></h3>
+        <div class="content-body">
+          <p>The Advanced Academic Micro-Services Ecosystem is a <strong>dual-layered, self-contained product family</strong> occupying middleware position between Telegram clients and the institution's academic data plane (MongoDB documents). It is a <strong>Telegram-hosted micro-client</strong> backed by a <strong>co-located FastAPI ASGI server</strong> and <strong>unified MongoDB cluster</strong>, optionally augmented by MySQL when <code>MYSQL_URI</code> is present.</p>
+          <p><strong>Presentation Plane.</strong> Users interact through Telegram Desktop/Mobile. <code>app/bot_runner.py</code> registers a monolithic <code>ConversationHandler</code> with entry points (<code>/start</code>, <code>/login</code>, <code>/professor</code>) and nested states. Input arrives as text, callback queries (<code>dept_CS_page_0</code>, <code>msgcat_scientific</code>, <code>dl_remind_{id}</code>, <code>promsg_accept_{message_id}</code>, <code>join_act_{activity_id}</code>), documents, locations, voice, polls, and WebApp data.</p>
+          <p><strong>Application Orchestration Plane.</strong> Three interaction patterns: (a) <strong>REST delegation</strong> via <code>httpx.AsyncClient</code> to FastAPI; (b) <strong>direct MongoDB</strong> via <code>db_instance</code> for latency-sensitive callbacks and all <code>JobQueue</code> jobs; (c) <strong>service module invocation</strong> in <code>college_services_data.py</code>, <code>notification_engine.py</code>, <code>telegram_messaging.py</code>, and ML modules under <code>app/ml/</code>.</p>
+          <p><strong>API Gateway Plane.</strong> <code>app/main.py</code> exposes REST under <code>/api/*</code> and serves Mini App HTML at <code>/grades.html</code>, <code>/quiz.html</code>, <code>/attendance-live.html</code>. Handlers validate via Pydantic schemas in <code>app/db/schemas.py</code> and return JSON through <code>format_doc()</code>.</p>
+          <p><strong>Data Persistence Plane.</strong> MongoDB stores authoritative state. Optional MySQL supplements faculty/activities. Local filesystem holds FAISS indexes, Excel gradebooks, and <code>static/</code> assets.</p>
+          <pre class="arch-diagram">┌─────────────────────────────────────────────────────────────────┐
+│              TELEGRAM CLIENTS (Mobile / Desktop)                 │
+└────────────────────────────┬────────────────────────────────────┘
+                             │ HTTPS — Telegram Bot API
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  PRESENTATION + ORCHESTRATION: app/bot_runner.py                 │
+│  Application · ConversationHandler · CallbackQueryHandler        │
+│  JobQueue: check_deadlines_job | check_attendance_job | ...    │
+└────────────┬───────────────────────────────┬────────────────────┘
+             │ httpx AsyncClient              │ PyMongo (db_instance)
+             ▼                                ▼
+┌────────────────────────────┐   ┌────────────────────────────────┐
+│  FastAPI ASGI: app/main.py │   │  MongoDB Cluster               │
+│  REST /api/* · static HTML │◄──┤  students · deadlines ·         │
+└────────────┬───────────────┘   │  professor_messages ·           │
+             │                    │  sent_notifications_log · ...  │
+             ▼                    └────────────────────────────────┘
+┌────────────────────────────┐
+│  Optional MySQL · FAISS ·  │
+│  Local gradebook files     │
+└────────────────────────────┘</pre>
+          <p>UniBot acts as <strong>centralized academic middleware</strong>: every alert, inbox response, and broadcast is attributable to a document ID, deduplicated in <code>sent_notifications_log</code>, and suppressible via <code>notifications_enabled</code>.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-2">
+        <h3>2.2 Product Functions <span class="id-tag">#section-2-2</span></h3>
+        <div class="content-body">
+          <div class="func-domain"><h5>Identity, Session, and Preferences</h5>
+            <ul>
+              <li>OTP student linking via <code>POST /api/auth/request-access</code> and <code>POST /api/auth/verify</code> binding <code>students.telegram_id</code>.</li>
+              <li>OTP professor linking via <code>POST /api/professor/request-access</code> and <code>POST /api/professor/verify</code>.</li>
+              <li>Session logout via <code>POST /api/auth/logout</code>; bilingual <code>language_pref</code> driving EN/AR keyboards.</li>
+              <li>Notification governance via <code>POST /api/settings/notifications</code> updating <code>notifications_enabled</code>, enforced by <code>JobQueue</code> and <code>safe_push_notification()</code>.</li>
+            </ul>
+          </div>
+          <div class="func-domain"><h5>Paginated Faculty Directory (دليل أعضاء هيئة التدريس)</h5>
+            <ul>
+              <li>Department-scoped single-card pagination (<code>dept_{code}_page_{n}</code>, <code>edit_message_text</code>).</li>
+              <li>Markdown cards via <code>format_faculty_card()</code> with <code>_md_esc()</code> line-isolated labels/values.</li>
+              <li>Professor messaging via <code>msgprof_{id}</code> → <code>msgcat_*</code> → <code>EXPECTING_PROF_MESSAGE</code>.</li>
+              <li>Debouncing via <code>_college_callback_debounced()</code> (0.5s <code>faculty_dept</code> bucket).</li>
+            </ul>
+          </div>
+          <div class="func-domain"><h5>Smart Professor Inbox (صندوق الوارد الذكي للأستاذ)</h5>
+            <ul>
+              <li>Category-gated submission to <code>professor_messages</code> with one-hour pending rate limit.</li>
+              <li>Inbox grouped by <code>MESSAGE_CATEGORIES</code>; actions <code>promsg_accept_</code>, <code>promsg_reject_</code>, <code>promsg_office_</code>.</li>
+              <li>Local-part <code>professor_email</code> regex, <code>professor_mongo_id</code>, and <code>prof_target_id</code> OR-query in <code>_professor_inbox_query()</code>.</li>
+              <li>Student cancellation via <code>msgclear_{prof_id}_{category}</code>.</li>
+            </ul>
+          </div>
+          <div class="func-domain"><h5>Personalized Deadlines Engine (محرك فرز وإدارة المواعيد)</h5>
+            <ul>
+              <li><code>GET /api/student/{telegram_id}/deadlines</code> — sorted, non-expired from <code>deadlines</code>.</li>
+              <li>HTML paginated cards (<code>format_deadline_card_html</code>, <code>dl_page_{n}</code>) in <code>context.user_data['deadlines_list']</code>.</li>
+              <li>Opt-in reminders in <code>deadline_reminders</code> via <code>dl_remind_{deadline_id}</code>.</li>
+              <li><code>get_countdown_string()</code> relative to 23:59:59 end-of-day.</li>
+            </ul>
+          </div>
+          <div class="func-domain"><h5>JobQueue &amp; Cron Pushes (نظام المهام المجدولة)</h5>
+            <ul>
+              <li><code>post_init()</code> intervals: deadlines 600s, attendance 14400s, lost &amp; found 300s, academic risk 43200s.</li>
+              <li>Persistent dedup via <code>sent_notifications_log</code>; custom <code>24h_custom</code> opt-in alerts.</li>
+              <li>On-demand digest via <code>build_student_notifications()</code> at <code>GET /api/student/{telegram_id}/notifications</code>.</li>
+              <li>Live attendance PIN refresh at 1s (<code>schedule_attendance_live_refresh</code>).</li>
+            </ul>
+          </div>
+          <div class="func-domain"><h5>Campus Activities, Attendance, Grading, AI</h5>
+            <ul>
+              <li>Activities: <code>act_tech</code>/<code>act_sports</code> pagination; <code>activity_registrations</code> hybrid counters.</li>
+              <li>QR/GPS attendance (<code>attendance_sessions</code>, <code>attendance-live.html</code>).</li>
+              <li>Gradebook, assignments, quizzes, <code>grades.html</code> Mini App, PDF RAG, ML risk, academic advisor.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-3">
+        <h3>2.3 User Classes and Characteristics <span class="id-tag">#section-2-3</span></h3>
+        <div class="content-body">
+          <p><strong>Student User.</strong> Highest-volume user class by message frequency. Entire interaction surface is Telegram reply/inline keyboards. Students require <strong>strict RTL layout enforcement</strong> for Arabic (<code>lang == "ar"</code>); mixed-direction inline text causes parsing errors. Implementation places Arabic labels and Latin values on <strong>separate lines</strong> in faculty, deadline, and activity cards. Students depend on scheduled pushes but may disable all via <code>"🔔 تعطيل التنبيهات"</code> setting <code>notifications_enabled: false</code>.</p>
+          <p><strong>Faculty/Professor User.</strong> Interacts through administrative inbox and <code>PROF_MENU</code> course-management menus. Workflows are transactional: <code>"✅ قبول"</code> / <code>"❌ رفض"</code> must complete in one callback round-trip with optional gated student notification. Student messages SHALL NOT arrive as unstructured direct spam; they persist in <code>professor_messages</code> for grouped inbox review. Professors manage attendance, assignments, quizzes, announcements, and gradebooks.</p>
+          <p><strong>System Administrator.</strong> Operates MongoDB collections, <code>seed_db.py</code>, <code>.env</code>, OTP console output, <code>DEBUG:</code> inbox traces, Uvicorn health, and optional Streamlit dashboard. Audits <code>sent_notifications_log</code> dedup integrity, <code>deadline_reminders</code> opt-ins, and <code>rate_limits</code> for OTP abuse. Does not use Telegram menus for routine operations.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-4">
+        <h3>2.4 Operating Environment <span class="id-tag">#section-2-4</span></h3>
+        <div class="content-body">
+          <p><strong>Hardware.</strong> Cloud-hosted <strong>Ubuntu Linux 22.04 LTS</strong> with 2 vCPU, 4 GB RAM minimum for demonstration: FastAPI ASGI worker, python-telegram-bot long-polling, MongoDB, optional MySQL. Persistent SSD for MongoDB data, FAISS indexes, Excel gradebooks.</p>
+          <p><strong>Runtime.</strong> <strong>Python 3.10+</strong> async/await across bot handlers and <code>httpx</code>. FastAPI via Uvicorn on port 8000 (<code>API_BASE_URL: http://127.0.0.1:8000/api</code> in <code>app/core/config.py</code>). Environment via <code>pydantic_settings.BaseSettings</code>.</p>
+          <p><strong>Database.</strong> <strong>MongoDB v6.0+</strong> via <code>MONGO_URI</code> (default <code>mongodb://localhost:27017</code>). Optional <strong>MySQL</strong> via <code>MYSQL_URI</code> in <code>app/db/mysql_db.py</code>.</p>
+          <p><strong>Client.</strong> Official <strong>Telegram Desktop/Mobile</strong> with WebView for Mini Apps. GPS attendance requires location permission. No standalone browser auth outside Telegram WebApp launches.</p>
+          <p><strong>External Dependencies.</strong> Telegram Bot API (mandatory); optional Groq/Gemini/Google LLM APIs; HuggingFace embeddings for PDF RAG; public HTTPS for <code>QUIZ_WEBAPP_BASE_URL</code>.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-5">
+        <h3>2.5 Design and Implementation Constraints <span class="id-tag">#section-2-5</span></h3>
+        <div class="content-body">
+          <p><strong>Academic Data Protection.</strong> Grades, attendance, and inbox messages remain on institution-controlled MongoDB. Telegram payloads contain minimum necessary fields.</p>
+          <p><strong>NoSQL Limitations.</strong> Application code MUST validate foreign-key-like relationships before insert. Legacy aliases (<code>date</code> vs <code>due_date</code>) tolerated via <code>_normalize_items()</code> in <code>notification_engine.py</code>.</p>
+          <p><strong>Telegram Rate Limits.</strong> ~30 messages/second per bot token. Broadcast loops use <code>await asyncio.sleep(0.05)</code>. JobQueue jobs iterate cohorts sequentially.</p>
+          <p><strong>RTL/LTR Layout Constraint.</strong> System SHALL avoid mixing Arabic and English on a single layout line where Latin course codes or dates appear adjacent to Arabic labels. Bold labels on line 1; values on line 2 in <code>format_faculty_card</code>, <code>format_deadline_card_html</code>, <code>format_activity_card_text</code>. Monospace <code>&lt;code&gt;</code> blocks SHALL NOT be used on faculty/deadline cards.</p>
+          <p><strong>Dual-Runtime Consistency.</strong> Deadline sort/expiry rules in FastAPI <code>get_deadlines()</code> MUST align semantically with <code>check_deadlines_job</code> direct MongoDB reads.</p>
+          <p><strong>Notification Gating.</strong> Real-time alerts route through <code>safe_push_notification()</code> checking <code>notifications_enabled</code>. Scheduled jobs pre-filter <code>{notifications_enabled: True}</code>.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-6">
+        <h3>2.6 User Documentation <span class="id-tag">#section-2-6</span></h3>
+        <div class="content-body">
+          <p>Version 1.0 documentation includes: module docstrings in <code>college_services_data.py</code>, <code>notification_engine.py</code>, <code>telegram_messaging.py</code>, <code>app/db/models.py</code>; <code>README.md</code> setup (venv, <code>.env</code>, <code>seed_db.py</code>, concurrent Uvicorn + <code>bot_runner.py</code>); API mappings in <code>app/main.py</code> route decorators; bilingual <code>HELP_TEXT_AR</code>/<code>HELP_TEXT_EN</code> and <code>GET /api/faqs</code>; Mini App assets <code>static/grades.html</code>, <code>static/quiz.html</code>, <code>static/attendance-live.html</code>, and this SRS viewer <code>static/srs.html</code>.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-2-7">
+        <h3>2.7 Assumptions and Dependencies <span class="id-tag">#section-2-7</span></h3>
+        <div class="content-body">
+          <ul>
+            <li>Near-100% availability of Telegram Bot API for all presentation interactions.</li>
+            <li>Consistent JSON schemas from FastAPI endpoints consumed by bot handlers.</li>
+            <li>MongoDB reachability at <code>MONGO_URI</code> with sufficient write concern for demonstration.</li>
+            <li>CPython asyncio manages concurrent <code>ConversationHandler</code> sessions; <code>context.user_data</code> is ephemeral across restarts without corrupting MongoDB state.</li>
+            <li><code>application.job_queue</code> non-null when <code>python-telegram-bot[job-queue]</code> installed; otherwise scheduled alerts disabled with warning log.</li>
+            <li>OTP retrieval from server console via <code>send_otp_email()</code> unless production SMTP configured.</li>
+            <li>Faculty/activities mock fallbacks when MySQL unreachable.</li>
+            <li>AI features require valid API keys; absence triggers <code>user_friendly_error()</code> without crashing core workflows.</li>
+            <li>Mini App URLs require publicly reachable HTTPS in production demonstrations.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ───────────── SECTION 3 ───────────── -->
+    <section class="section-block" id="section-3" aria-labelledby="heading-section-3">
+      <h2 class="section-heading" id="heading-section-3">
+        <span class="section-num">3</span> External Interface Requirements
+      </h2>
+
+      <article class="subsection-card" id="section-3-1">
+        <h3>3.1 User Interfaces <span class="id-tag">#section-3-1</span></h3>
+        <div class="content-body">
+          <p>Primary UI is the <strong>Telegram chat surface</strong>. No standalone native GUI exists.</p>
+          <p><strong>Reply Keyboards</strong> provide persistent navigation. Student main menu: <code>"📚 Academic Services"</code> / <code>"📚 الخدمات الأكاديمية"</code>, <code>"🏛️ College Services"</code> / <code>"🏛️ خدمات الكلية"</code>, <code>"🤖 AI &amp; Help"</code>. Academic submenu: <code>"✅ Record Attendance"</code>, <code>"🎓 Grades"</code>, <code>"📅 Deadlines"</code>, <code>"📖 Study Mode"</code>. College submenu: <code>"👨🏫 Faculty Staff Directory"</code> / <code>"👨🏫 دليل أعضاء هيئة التدريس"</code>, <code>"⚽ Student Activities"</code>. Professor menus under <code>get_professor_menu_keyboard()</code>.</p>
+          <p><strong>Inline Keyboards</strong> use predictable prefixes: <code>dept_{DEPT}_page_{N}</code> (faculty); <code>msgprof_{id}</code>, <code>msgcat_{category}</code> (messaging); <code>dl_page_{N}</code>, <code>dl_remind_{deadline_id}</code> (deadlines); <code>act_{category}_page_{N}</code>, <code>join_act_{activity_id}</code> (activities); <code>promsg_{action}_{message_id}</code> (inbox).</p>
+          <p><strong>Telegram Mini Apps</strong> via <code>WebAppInfo</code>: <code>grades.html</code> (weighted GPA), <code>quiz.html</code> (timed quizzes), <code>attendance-live.html</code> (live PIN/QR). Served by FastAPI; referenced via <code>QUIZ_WEBAPP_BASE_URL</code>.</p>
+          <p><strong>Parse Modes:</strong> Markdown (faculty/activity), HTML (deadlines with absolute line isolation), MarkdownV2 (announcements).</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-3-2">
+        <h3>3.2 Hardware Interfaces <span class="id-tag">#section-3-2</span></h3>
+        <div class="content-body">
+          <p><strong>Server Hardware.</strong> Persistent SSD for MongoDB data files, FAISS vector indexes, Excel gradebooks under <code>data/gradebooks</code>, and application logs. Network connectivity to Telegram API and optional LLM endpoints mandatory. No GPU accelerators required.</p>
+          <p><strong>Client Hardware.</strong> Smartphones or desktops running official Telegram clients. GPS attendance requires location services enabled and Telegram permission. Document upload requires camera/filesystem access. Mini Apps require WebView-capable clients.</p>
+          <p>No direct hardware interfaces (serial, GPIO, biometrics) in Version 1.0.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-3-3">
+        <h3>3.3 Software Interfaces <span class="id-tag">#section-3-3</span></h3>
+        <div class="content-body">
+          <p><strong>python-telegram-bot → Telegram Bot API.</strong> <code>Application</code> in <code>bot_runner.py</code> communicates via HTTPS long-polling. All <code>send_message</code>, <code>edit_message_text</code>, <code>answer_callback_query</code>, <code>send_poll</code>, <code>send_photo</code> traverse this interface.</p>
+          <p><strong>bot_runner.py → FastAPI via httpx.</strong> <code>httpx.AsyncClient</code> with <code>API_URL</code> from <code>settings.API_BASE_URL</code>. Calls: authentication, deadlines, notifications, announcements, attendance, ML risk. Bodies conform to <code>app/db/schemas.py</code>; responses JSON with <code>format_doc()</code> IDs.</p>
+          <p><strong>FastAPI → MongoDB via PyMongo.</strong> Route handlers use <code>database.get_db()</code> or bot singleton <code>db_instance</code>. CRUD via <code>find</code>, <code>find_one</code>, <code>insert_one</code>, <code>update_one</code>, <code>count_documents</code>, <code>aggregate</code>. Document shapes in <code>app/db/models.py</code>.</p>
+          <p><strong>college_services_data.py → Optional MySQL.</strong> <code>SessionLocal</code> from <code>app/db/mysql_db.py</code> queries <code>FacultyMember</code>, <code>StudentActivity</code>. Failures trigger mock fallback.</p>
+          <p><strong>FastAPI → External AI.</strong> <code>app/ml/pdf_qa.py</code>, <code>academic_advisor.py</code>, <code>ai_quiz_generator.py</code> invoke Groq/Gemini/OpenAI-compatible APIs. Optional; degrade gracefully.</p>
+          <p><strong>Streamlit Admin Dashboard.</strong> Optional <code>admin_dashboard.py</code> reads analytics collections; not on critical Telegram path.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-3-4">
+        <h3>3.4 Communications Interfaces <span class="id-tag">#section-3-4</span></h3>
+        <div class="content-body">
+          <p><strong>Telegram Bot API Protocol.</strong> HTTPS JSON-RPC to <code>api.telegram.org</code> with bot token auth. Inbound updates: <code>message</code>, <code>callback_query</code>, <code>poll_answer</code>. Outbound respects rate limits and parse modes.</p>
+          <p><strong>Internal REST JSON.</strong> Bot-to-FastAPI over HTTP/1.1 or HTTP/2 on localhost/private network, <code>Content-Type: application/json</code>. Errors follow FastAPI <code>HTTPException</code> with <code>detail</code> consumed by <code>api_detail_message()</code>.</p>
+          <p><strong>MongoDB Wire Protocol.</strong> PyMongo over TCP with BSON. No RabbitMQ/Redis; JobQueue scheduling is in-process APScheduler-backed.</p>
+          <p><strong>Development OTP Terminal.</strong> <code>send_otp_email()</code> writes OTP to stdout for operator retrieval during demonstrations.</p>
+          <p><strong>Debug Logging.</strong> <code>logging</code> module and <code>print(f"DEBUG INSERT: ...")</code> / <code>print(f"DEBUG FETCH: ...")</code> in professor messaging and inbox flows for operator diagnostics without exposing content to end users.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ───────────── SECTION 4 ───────────── -->
+    <section class="section-block" id="section-4" aria-labelledby="heading-section-4">
+      <h2 class="section-heading" id="heading-section-4">
+        <span class="section-num">4</span> System Features
+      </h2>
+
+      <article class="subsection-card feature-card" id="section-4-1">
+        <h3>4.1 Paginated Faculty Directory &amp; Safe Interface <span class="id-tag">#section-4-1</span></h3>
+        <p class="feature-ar">دليل أعضاء هيئة التدريس</p>
+
+        <h4>4.1.1 Description and Priority</h4>
+        <div class="content-body">
+          <span class="priority-badge priority-high">Priority: High (P2)</span>
+          <p>The Paginated Faculty Directory &amp; Safe Interface replaces static multi-message faculty listings with a <strong>single-message, in-place mutating UI</strong> governed by Telegram <code>CallbackQueryHandler</code> events and <code>ConversationHandler</code> state transitions. Upon selection of <code>"👨🏫 دليل أعضاء هيئة التدريس"</code> / <code>"👨🏫 Faculty Staff Directory"</code> from the College Services menu, the system enters <code>WAITING_FOR_DEPT</code> and presents department inline keyboard (<code>dept_CS</code>, <code>dept_IS</code>, <code>dept_IT</code>, <code>dept_MM</code>). Selecting a department triggers <code>dept_callback_handler</code>, retrieving faculty via <code>get_faculty_for_department()</code> in <code>college_services_data.py</code>—consulting optional MySQL <code>FacultyMember</code> rows when <code>MYSQL_URI</code> is configured, otherwise <code>MOCK_FACULTY_BY_DEPT</code>.</p>
+          <p>Rather than one message per professor, the system renders <strong>exactly one professor card per screen</strong> and mutates via <code>query.edit_message_text()</code> with <code>COLLEGE_CARD_PARSE_MODE</code> (<code>"Markdown"</code>). Pagination from <code>_faculty_dept_pagination_keyboard()</code> with <code>"🔙 رجوع للأقسام"</code> (<code>dept_back</code>). Smart Messaging extends cards with <code>"📧 مراسلة الدكتور"</code> (<code>msgprof_{prof_target_id}</code>) through <code>msgcat_*</code> to <code>EXPECTING_PROF_MESSAGE</code>. UI transitions reuse <code>_edit_college_flow_message()</code> tracking <code>college_flow_message_id</code>. Debouncing via <code>_college_callback_debounced()</code> suppresses rapid pagination within 0.5 seconds (<code>faculty_dept</code> bucket).</p>
+        </div>
+
+        <h4>4.1.2 Stimulus/Response Sequences</h4>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.1-S1: Department Selection and First Professor Card</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Student selects <code>"👨🏫 دليل أعضاء هيئة التدريس"</code></td><td><code>menu_handler</code> renders department inline keyboard; returns <code>WAITING_FOR_DEPT</code></td></tr>
+            <tr><td>2</td><td>Student taps <code>dept_CS</code></td><td><code>dept_callback_handler</code> loads CS faculty, renders <code>format_faculty_card()</code> at page 0 via <code>edit_message_text</code></td></tr>
+            <tr><td>3</td><td>Student taps <code>"التالي ▶️"</code></td><td>Handler edits message in place; page clamped to valid range</td></tr>
+          </tbody>
+        </table>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.1-S2: Professor Messaging with Anti-Spam Gate</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Student taps <code>"📧 مراسلة الدكتور"</code></td><td><code>msgprof_callback_handler</code> edits message to category picker</td></tr>
+            <tr><td>2</td><td>Student selects <code>msgcat_scientific</code></td><td><code>msgcat_callback_handler</code> sets <code>messaging_category</code>; returns <code>EXPECTING_PROF_MESSAGE</code></td></tr>
+            <tr><td>3</td><td>Student submits text</td><td><code>handle_prof_message</code> calls <code>save_professor_message()</code>; persists to <code>professor_messages</code> or returns rate-limit error</td></tr>
+          </tbody>
+        </table>
+
+        <h4>4.1.3 Functional Requirements</h4>
+        <div class="req-item"><span class="req-id">REQ-Faculty-1 (Pagination Rendering)</span><p>The system SHALL render faculty directory results as a single Telegram message per active view with <code>◀️ السابق | {page+1}/{total} | التالي ▶️</code> navigation when total exceeds one. Page transitions SHALL use <code>edit_message_text</code> exclusively via <code>dept_callback_handler</code> and <code>_faculty_dept_pagination_keyboard()</code>. New list messages SHALL NOT be emitted for page changes.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Faculty-2 (RTL/LTR-Safe Markdown Formatting)</span><p>Faculty cards SHALL use <code>format_faculty_card()</code> with Markdown parse mode. Each field SHALL place a bold label on one line and the <code>_md_esc()</code>-escaped value on the next line—absolute line isolation preventing Arabic RTL and Latin LTR bidirectional corruption in Telegram. Monospace HTML <code>&lt;code&gt;</code> blocks SHALL NOT be used on faculty cards in Version 1.0.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Faculty-3 (MongoDB Messaging Persistence)</span><p>Validated messages SHALL insert into <code>professor_messages</code> with <code>message_id</code> (UUID), <code>prof_target_id</code>, <code>professor_mongo_id</code>, <code>professor_email</code>, <code>student_id</code>, <code>student_telegram_id</code>, <code>category</code> ∈ {<code>scientific</code>, <code>absence</code>, <code>grades</code>}, <code>message_text</code>, <code>status: "pending"</code>, and ISO-8601 <code>timestamp</code> via <code>save_professor_message()</code> in <code>college_services_data.py</code>.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Faculty-4 (One-Hour Anti-Spam Cooldown)</span><p><code>save_professor_message()</code> SHALL reject duplicate pending messages per <code>(student_telegram_id, prof_target_id, category)</code> within one hour via <code>count_documents</code> on <code>professor_messages</code> where <code>status == "pending"</code>. Students MAY cancel pending messages via <code>msgclear_{prof_id}_{category}</code> invoking <code>clear_pending_professor_message()</code> setting <code>status: "cancelled"</code>.</p></div>
+      </article>
+
+      <article class="subsection-card feature-card" id="section-4-2">
+        <h3>4.2 Smart Professor Inbox Queue &amp; Action Matrix <span class="id-tag">#section-4-2</span></h3>
+        <p class="feature-ar">صندوق الوارد الذكي للأستاذ</p>
+
+        <h4>4.2.1 Description and Priority</h4>
+        <div class="content-body">
+          <span class="priority-badge priority-high">Priority: High (P2)</span>
+          <p>The Smart Professor Inbox Queue &amp; Action Matrix provides faculty with a structured, categorized message queue eliminating unstructured student Telegram spam. Professors access via <code>"📥 صندوق الرسائل الواردة"</code> under Communication (<code>show_professor_inbox()</code> in <code>PROF_MENU</code>). Messages categorized as سؤال علمي (<code>scientific</code>), عذر غياب (<code>absence</code>), مراجعة درجات (<code>grades</code>) per <code>MESSAGE_CATEGORIES</code> in <code>college_services_data.py</code>.</p>
+          <p>Student compose flows route through <code>EXPECTING_PROF_MESSAGE</code> after <code>msgcat_{category}</code>. One-hour anti-spam lock in <code>save_professor_message()</code> prevents duplicate pending submissions.</p>
+          <div class="highlight-fix">
+            <strong>Custom Fix — Local-Part Email Regex (Domain Bypass Resolution):</strong> Inbox retrieval uses <code>_professor_inbox_query()</code> constructing <code>$or</code> clauses including <code>{"professor_email": {"$regex": f"^{re.escape(email_lower.split('@')[0])}@", "$options": "i"}}</code>. This matches the email local-part regardless of domain suffix, resolving mismatches between faculty-directory mock emails (<code>professor@cs.fc.edu</code>) and professor OTP login emails (<code>professor@cs.college.edu</code>). Complemented by <code>professor_mongo_id</code> and resolved <code>prof_target_id</code> OR-clauses from <code>_resolve_prof_target_ids_for_professor()</code>.
+          </div>
+          <p>Transactional actions <code>"✅ قبول"</code>, <code>"❌ رفض"</code>, <code>"📅 راجع الساعات المكتبية"</code> invoke <code>prof_inbox_callback_handler</code> → <code>apply_professor_message_action()</code> → <code>safe_push_notification()</code> for immediate student notification when <code>notifications_enabled</code> permits.</p>
+        </div>
+
+        <h4>4.2.2 Stimulus/Response Sequences</h4>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.2-S1: Inbox Load with DEBUG Observability</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Professor sends <code>"📥 صندوق الرسائل الواردة"</code></td><td><code>show_professor_inbox</code> logs DEBUG criteria via <code>get_professor_inbox_query(professor)</code>; queries <code>get_grouped_inbox_messages()</code></td></tr>
+            <tr><td>2</td><td>Messages exist</td><td>Category headers (سؤال علمي / عذر غياب / مراجعة درجات) and pending cards with status icons emitted</td></tr>
+            <tr><td>3</td><td>No messages</td><td>Empty inbox bilingual message returned</td></tr>
+          </tbody>
+        </table>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.2-S2: Accept with Gated Push</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Professor taps <code>promsg_accept_{uuid}</code></td><td><code>apply_professor_message_action</code> atomically updates <code>professor_messages.status</code> → <code>accepted</code>; removes action keyboard</td></tr>
+            <tr><td>2</td><td>—</td><td><code>safe_push_notification</code> sends acceptance note to <code>student_telegram_id</code> only if <code>students.notifications_enabled == True</code></td></tr>
+          </tbody>
+        </table>
+
+        <h4>4.2.3 Functional Requirements</h4>
+        <div class="req-item"><span class="req-id">REQ-Inbox-1 (Local-Part Inbox Query)</span><p><code>_professor_inbox_query()</code> in <code>college_services_data.py</code> SHALL construct a MongoDB <code>$or</code> query matching: (a) <code>professor_mongo_id</code> equal to <code>professor_doc.professor_id</code>; (b) <code>professor_email</code> matching local-part regex <code>^{escaped_local_part}@</code> case-insensitively; (c) each <code>prof_target_id</code> resolved by <code>_resolve_prof_target_ids_for_professor()</code>. If no clauses resolve, SHALL return <code>{"professor_mongo_id": -1}</code> yielding empty inbox.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Inbox-2 (Transactional Status Update)</span><p><code>apply_professor_message_action(db, message_id, action, professor_doc)</code> SHALL atomically update <code>professor_messages</code> setting <code>status</code> ∈ {<code>accepted</code>, <code>rejected</code>, <code>office_hours</code>}, <code>professor_response</code>, and <code>responded_at</code> ISO timestamp. Update SHALL succeed only when <code>find_one({"message_id": message_id, **_professor_inbox_query(professor_doc)})</code> returns a document—enforcing BR-6 authorization.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Inbox-3 (Safe Push Integration)</span><p>Post-action student notifications SHALL route exclusively through <code>safe_push_notification()</code> in <code>telegram_messaging.py</code>, which queries <code>students.notifications_enabled</code> before <code>bot.send_message</code>. Direct ungated <code>send_message</code> to students from inbox handlers SHALL NOT occur.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Inbox-4 (Inbox Observability)</span><p><code>show_professor_inbox()</code> SHALL emit <code>DEBUG FETCH: searching for email='{email}' OR target_id='{id}' with status='pending'</code> to server stdout before <code>get_grouped_inbox_messages()</code> execution. <code>get_grouped_inbox_messages()</code> SHALL sort by <code>timestamp</code> descending within each <code>MESSAGE_CATEGORIES</code> bucket.</p></div>
+      </article>
+
+      <article class="subsection-card feature-card" id="section-4-3">
+        <h3>4.3 Personalized Deadlines Engine <span class="id-tag">#section-4-3</span></h3>
+        <p class="feature-ar">محرك فرز وإدارة المواعيد</p>
+
+        <h4>4.3.1 Description and Priority</h4>
+        <div class="content-body">
+          <span class="priority-badge priority-high">Priority: High (P2)</span>
+          <p>The Personalized Deadlines Engine delivers enrollment-scoped deadline awareness through hybrid FastAPI–Telegram architecture. <code>"📅 المواعيد"</code> / <code>"📅 Deadlines"</code> triggers <code>GET /api/student/{telegram_id}/deadlines</code> in <code>app/main.py</code> which filters expired dates (due ≤ end-of-day <code>23:59:59</code>), sorts ascending by date, and returns <code>format_doc()</code> results from the <code>deadlines</code> MongoDB collection joined via student enrollments and course codes.</p>
+          <p>The bot stores <code>deadlines_list</code> in <code>context.user_data</code> and renders paginated HTML cards via <code>format_deadline_card_html()</code> and <code>reply_html()</code> with <code>ParseMode.HTML</code>. <code>get_countdown_string()</code> in <code>bot_runner.py</code> computes bilingual time-remaining strings relative to 23:59:59 boundary. <code>"🔔 تفعيل التنبيه"</code> (<code>dl_remind_{deadline_id}</code>) registers opt-ins in <code>deadline_reminders</code> collection, consumed by <code>check_deadlines_job</code> for <code>24h_custom</code> window alerts.</p>
+          <div class="highlight-fix">
+            <strong>Custom Fix — Absolute Line Isolation for RTL/LTR:</strong> <code>format_deadline_card_html()</code> emits each field as a bold label on its own HTML line followed by the <code>_html_esc()</code>-escaped value on the next line. Monospace <code>&lt;code&gt;</code> tags were removed to prevent bidirectional text corruption when Arabic labels precede Latin course codes and ISO dates.
+          </div>
+        </div>
+
+        <h4>4.3.2 Stimulus/Response Sequences</h4>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.3-S1: Fetch and First Card</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Student sends <code>"📅 المواعيد"</code></td><td>Bot issues <code>httpx</code> GET to <code>/api/student/{telegram_id}/deadlines</code></td></tr>
+            <tr><td>2</td><td>Non-empty sorted list</td><td><code>_send_deadline_card()</code> renders HTML card page 1/N with <code>dl_page_{n}</code> keyboard</td></tr>
+            <tr><td>3</td><td>Empty list</td><td>Returns <code>"لا توجد مواعيد تسليم قادمة!"</code> / EN equivalent</td></tr>
+          </tbody>
+        </table>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.3-S2: Reminder Opt-In</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Student taps <code>"🔔 تفعيل التنبيه"</code> (<code>dl_remind_{id}</code>)</td><td><code>deadline_reminder_handler</code> inserts into <code>deadline_reminders</code> if absent; confirms opt-in</td></tr>
+            <tr><td>2</td><td>JobQueue 24h window reached</td><td><code>check_deadlines_job</code> sends <code>24h_custom</code> alert with <code>"🔔 تذكير مخصص:"</code> prefix if student opted in</td></tr>
+          </tbody>
+        </table>
+
+        <h4>4.3.3 Functional Requirements</h4>
+        <div class="req-item"><span class="req-id">REQ-Deadline-1 (FastAPI Integration)</span><p>Deadlines menu flow SHALL retrieve data exclusively via <code>GET /api/student/{telegram_id}/deadlines</code> implemented in <code>app/main.py</code>. Response SHALL exclude deadlines whose end-of-day datetime (<code>23:59:59</code> on due date) has passed and SHALL sort remaining entries ascending by date. Bot handlers SHALL NOT query <code>deadlines</code> collection directly for menu display—preserving dual-runtime consistency (BR-4).</p></div>
+        <div class="req-item"><span class="req-id">REQ-Deadline-2 (Countdown Computation)</span><p><code>get_countdown_string(due_date, lang)</code> SHALL compute time remaining relative to end-of-day <code>23:59:59</code> boundary and return bilingual decomposition (days, hours, minutes) or <code>"Expired"</code> / <code>"منتهي"</code> when <code>diff_hours &lt;= 0</code>. Countdown SHALL be embedded in <code>format_deadline_card_html()</code> output.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Deadline-3 (HTML Single-Card UI with Line Isolation)</span><p>Deadline cards SHALL use HTML parse mode with bold label lines and <code>_html_esc()</code> value lines on separate physical lines—no inline mixing of Arabic labels and Latin values. Pagination SHALL use <code>dl_page_{n}</code> callbacks and <code>edit_message_text</code> exclusively. <code>&lt;code&gt;</code> monospace tags SHALL NOT be used on deadline cards.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Deadline-4 (Reminder Opt-In Persistence)</span><p><code>deadline_reminder_handler</code> SHALL idempotently insert <code>{student_id, deadline_id, created_at}</code> into <code>deadline_reminders</code> MongoDB collection via <code>find_one</code> guard before <code>insert_one</code>. Opt-in records SHALL be loaded by <code>_load_deadline_reminders_map()</code> in <code>check_deadlines_job</code> to gate <code>24h_custom</code> notifications.</p></div>
+      </article>
+
+      <article class="subsection-card feature-card" id="section-4-4">
+        <h3>4.4 Asynchronous JobQueue &amp; Server Persistence <span class="id-tag">#section-4-4</span></h3>
+        <p class="feature-ar">نظام المهام المجدولة والـ Cron Pushes</p>
+
+        <h4>4.4.1 Description and Priority</h4>
+        <div class="content-body">
+          <span class="priority-badge priority-critical">Priority: Critical (P1)</span>
+          <p>The Asynchronous JobQueue subsystem implements proactive time-window-driven academic alerts via <code>python-telegram-bot</code> <code>JobQueue.run_repeating()</code> registered in <code>post_init()</code> on the <code>Application</code> built by <code>ApplicationBuilder().token(BOT_TOKEN).post_init(post_init).build()</code>. Four named jobs execute on independent intervals within the same asyncio event loop as the ConversationHandler.</p>
+          <div class="highlight-fix">
+            <strong>Custom Fix — Persistent <code>sent_notifications_log</code> (Anti-Amnesia):</strong> Deadline alert deduplication persists in MongoDB <code>sent_notifications_log</code> with documents <code>{student_id: telegram_id, notification_id: f"{deadline_id}_{window}", timestamp: ISO-8601}</code>. Functions <code>_notification_already_sent()</code> and <code>_log_notification_sent()</code> in <code>bot_runner.py</code> query/insert this collection. The former in-memory <code>sent_notifications_cache</code> set was removed—preventing mass duplicate pushes after bot process restarts (notification amnesia). Deduplication survives cold boots indefinitely.
+          </div>
+          <p><code>check_deadlines_job(bot)</code> queries <code>students</code> with <code>{telegram_id: {$ne: null}, notifications_enabled: True}</code>, loads enrollment-scoped <code>deadlines</code>, evaluates proximity windows, checks <code>sent_notifications_log</code>, sends via <code>bot.send_message</code>, and logs on success. <code>deadline_reminders</code> opt-ins trigger <code>24h_custom</code> alerts with <code>"🔔 تذكير مخصص:"</code> prefix during the 23.0–24.5 hour window. First-run seeding via global <code>is_first_run_for_deadlines</code> logs <code>{deadline_id}_new</code> entries without sending—preventing startup notification storms.</p>
+        </div>
+
+        <h4>4.4.2 Stimulus/Response Sequences</h4>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.4-S1: Deadline Job Cycle</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>JobQueue fires every 600s (first at 60s)</td><td><code>run_deadlines(ctx)</code> → <code>check_deadlines_job(ctx.application.bot)</code></td></tr>
+            <tr><td>2</td><td>—</td><td>Queries enabled students; loads <code>reminders_map</code> from <code>deadline_reminders</code>; evaluates per-deadline windows</td></tr>
+            <tr><td>3</td><td>—</td><td><code>_notification_already_sent(db, telegram_id, notification_id)</code> queries <code>sent_notifications_log</code>; on miss, sends and <code>_log_notification_sent()</code></td></tr>
+          </tbody>
+        </table>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.4-S2: Companion Job Schedule (<code>post_init()</code>)</strong></caption>
+          <thead><tr><th>Job Name</th><th>Interval</th><th>First Delay</th><th>Handler</th></tr></thead>
+          <tbody>
+            <tr><td><code>deadlines</code></td><td>600 s (10 min)</td><td>60 s</td><td><code>check_deadlines_job</code></td></tr>
+            <tr><td><code>attendance</code></td><td>14400 s (4 h)</td><td>120 s</td><td><code>check_attendance_job</code></td></tr>
+            <tr><td><code>lost_found</code></td><td>300 s (5 min)</td><td>90 s</td><td><code>check_lost_found_job</code></td></tr>
+            <tr><td><code>academic_risk</code></td><td>43200 s (12 h)</td><td>180 s</td><td><code>check_academic_risk_job</code></td></tr>
+          </tbody>
+        </table>
+
+        <h4>4.4.3 Functional Requirements</h4>
+        <div class="req-item"><span class="req-id">REQ-Cron-1 (JobQueue Registration)</span><p><code>post_init(application)</code> SHALL register four <code>jq.run_repeating()</code> jobs with intervals and first-delay values specified in Sequence 4.4-S2. If <code>application.job_queue is None</code> (missing <code>python-telegram-bot[job-queue]</code> extra), SHALL log <code>"JobQueue unavailable; scheduled alerts disabled."</code> and return without raising. Jobs SHALL become active after <code>application.start()</code> initializes APScheduler.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Cron-2 (MongoDB Deduplication Log)</span><p><code>check_deadlines_job</code> SHALL query <code>sent_notifications_log.find_one({"student_id": telegram_id, "notification_id": notification_id})</code> via <code>_notification_already_sent()</code> before every outbound deadline alert. On successful send, SHALL <code>insert_one</code> via <code>_log_notification_sent()</code>. In-memory deduplication sets (e.g., <code>sent_notifications_cache</code>) SHALL NOT be used. Write failures SHALL be logged without crashing the job loop.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Cron-3 (Deadline Window Definitions)</span><p>Proximity windows SHALL be evaluated as: <code>new</code> (first-run seed only via <code>is_first_run_for_deadlines</code>); <code>48h</code> in [47.0, 48.5] hours; <code>24h</code> in [23.0, 24.5] hours for all enabled students; <code>24h_custom</code> in [23.0, 24.5] hours only for students in <code>deadline_reminders</code> with distinct <code>notification_id</code> suffix and <code>"🔔 تذكير مخصص:"</code> localized prefix; <code>2h</code> in [1.8, 2.2] hours. Deadlines with <code>diff_hours &lt;= 0</code> SHALL be skipped (BR-4 alignment).</p></div>
+        <div class="req-item"><span class="req-id">REQ-Cron-4 (Notification Gating &amp; Companion Jobs)</span><p>All scheduled jobs SHALL pre-filter students with <code>notifications_enabled: True</code> (BR-1). <code>check_attendance_job</code> SHALL warn on missed attendance patterns. <code>check_lost_found_job</code> SHALL broadcast new <code>lost_and_found</code> entries with <code>asyncio.sleep(0.05)</code> throttling. <code>check_academic_risk_job</code> SHALL evaluate <code>risk_history</code> and escalate via gated pushes. Live attendance PIN refresh via <code>schedule_attendance_live_refresh</code> at 1-second interval is a separate JobQueue one-shot/repeating pattern for <code>attendance-live.html</code>.</p></div>
+      </article>
+
+      <article class="subsection-card feature-card" id="section-4-5">
+        <h3>4.5 Campus Activities Micro-Service &amp; Hybrid Counters <span class="id-tag">#section-4-5</span></h3>
+        <p class="feature-ar">نظام الأنشطة والعدادات الحية</p>
+
+        <h4>4.5.1 Description and Priority</h4>
+        <div class="content-body">
+          <span class="priority-badge priority-medium">Priority: Medium (P3)</span>
+          <p>Campus Activities exposes clubs and sports via <code>"⚽ الأنشطة الطلابية"</code> / <code>"⚽ Student Activities"</code> entering <code>STUDENT_ACTIVITIES_MENU</code>. Category selection (<code>act_tech</code>, <code>act_sports</code>) triggers <code>_render_activity_page()</code> with single-card pagination mirroring faculty directory patterns. Activity catalogs sourced from MySQL <code>StudentActivity</code> when <code>MYSQL_URI</code> configured, else mock data in <code>college_services_data.py</code>.</p>
+          <p>Participant counts displayed on cards equal <code>base_participants + activity_registrations.count_documents({"activity_id": id})</code> via <code>count_activity_participants()</code>. Join workflow via <code>"🙋‍♂️ انضمام للنشاط"</code> (<code>join_act_{activity_id}</code>) writes to <code>activity_registrations</code> and refreshes card in place via <code>edit_message_text</code>. Cards use <code>format_activity_card_text()</code> with Markdown and absolute line isolation for RTL/LTR safety. Debouncing via <code>_college_callback_debounced(query, context, "activity_nav")</code> and <code>"activity_join"</code> buckets.</p>
+        </div>
+
+        <h4>4.5.2 Stimulus/Response Sequences</h4>
+        <table class="seq-table">
+          <caption><strong>Sequence 4.5-S1: Browse and Join</strong></caption>
+          <thead><tr><th>Step</th><th>Stimulus</th><th>System Response</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Student selects activities menu</td><td>Category inline keyboard (<code>act_tech</code>, <code>act_sports</code>) displayed; state <code>STUDENT_ACTIVITIES_MENU</code></td></tr>
+            <tr><td>2</td><td>Student taps <code>act_tech</code></td><td><code>_render_activity_page</code> shows first card with hybrid participant count</td></tr>
+            <tr><td>3</td><td>Student taps <code>join_act_{id}</code></td><td><code>join_activity()</code> persists to <code>activity_registrations</code>; card refreshed with incremented count via <code>edit_message_text</code></td></tr>
+          </tbody>
+        </table>
+
+        <h4>4.5.3 Functional Requirements</h4>
+        <div class="req-item"><span class="req-id">REQ-Activity-1 (Participant Count Aggregation)</span><p><code>count_activity_participants(db, activity)</code> SHALL return <code>int(activity.get("base_participants", 0)) + db.activity_registrations.count_documents({"activity_id": str(activity_id)})</code>. Displayed count on <code>format_activity_card_text()</code> output SHALL reflect this hybrid sum at render time.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Activity-2 (Registration Persistence)</span><p><code>join_activity(db, activity_id, student_doc)</code> SHALL reject unlinked students (missing <code>student_id</code>), reject duplicate <code>(activity_id, student_id)</code> pairs (BR-5), and on success insert registration document with ISO <code>registered_at</code> timestamp into <code>activity_registrations</code> collection.</p></div>
+        <div class="req-item"><span class="req-id">REQ-Activity-3 (In-Place UI Refresh)</span><p>Post-join SHALL invoke <code>_render_activity_page()</code> via <code>query.edit_message_text</code> with updated participant count—SHALL NOT emit a new activity list message. Pagination navigation (<code>act_{category}_page_{n}</code>) SHALL use identical in-place edit pattern as faculty directory (REQ-Faculty-1 alignment).</p></div>
+      </article>
+    </section>
+
+    <!-- ───────────── SECTION 5 ───────────── -->
+    <section class="section-block" id="section-5" aria-labelledby="heading-section-5">
+      <h2 class="section-heading" id="heading-section-5">
+        <span class="section-num">5</span> Other Nonfunctional Requirements
+      </h2>
+
+      <article class="subsection-card" id="section-5-1">
+        <h3>5.1 Performance Requirements <span class="id-tag">#section-5-1</span></h3>
+        <div class="content-body">
+          <p>Version 1.0 SHALL exploit asynchronous non-blocking I/O throughout bot handlers and the FastAPI ASGI gateway. Bot handlers are <code>async def</code> and await Telegram API calls, <code>httpx.AsyncClient</code> REST invocations, and <code>asyncio.to_thread()</code> wrappers around synchronous PyMongo operations where applied.</p>
+          <p>FastAPI SHALL be deployed behind an ASGI server (Uvicorn) capable of concurrent request handling. Telegram outbound throughput SHALL respect approximately <strong>30 messages per second</strong> per bot token; broadcast loops in <code>prof_announcement_handler</code>, <code>_broadcast_announcement_retraction</code>, and <code>check_lost_found_job</code> SHALL insert <code>await asyncio.sleep(0.05)</code> between consecutive sends.</p>
+          <p>Pagination <code>edit_message_text</code> transitions SHALL maintain sub-second perceived latency under demonstration loads. <code>_college_callback_debounced()</code> adds 500 ms deduplication for rapid callback suppression on faculty and activity navigation buckets.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-5-2">
+        <h3>5.2 Safety Requirements <span class="id-tag">#section-5-2</span></h3>
+        <div class="content-body">
+          <p>Failure recovery SHALL prioritize data durability over ephemeral convenience. Migration of deadline alert deduplication to MongoDB <code>sent_notifications_log</code> addresses mass spam after bot restarts—the definitive fix for notification amnesia when in-memory <code>sent_notifications_cache</code> was cleared on process exit.</p>
+          <p><code>_notification_already_sent()</code> returns true for previously delivered <code>(student_id, notification_id)</code> pairs regardless of process lifetime. <code>context.user_data</code> pagination state (<code>deadlines_list</code>, <code>college_flow_message_id</code>) is volatile across restarts with limited safety impact—users re-fetch from MongoDB/FastAPI on next menu access.</p>
+          <p>JobQueue first-run seeding (<code>is_first_run_for_deadlines</code>) logs <code>{deadline_id}_new</code> entries without sending—preventing startup notification storms. Database write failures in <code>_log_notification_sent()</code> and job handlers SHALL be caught, logged via <code>logging.error</code>, and SHALL NOT crash the bot process.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-5-3">
+        <h3>5.3 Security Requirements <span class="id-tag">#section-5-3</span></h3>
+        <div class="content-body">
+          <p>Authentication SHALL employ time-limited OTP via FastAPI (<code>OTP_EXPIRY_MINUTES = 5</code>, <code>OTP_MAX_FAILED_ATTEMPTS = 5</code>, MongoDB <code>rate_limits</code> collection). Successful verification binds <code>telegram_id</code> to academic records in <code>students</code> or <code>professors</code>.</p>
+          <p>Professor contact insulation: students communicate through bot-brokered <code>professor_messages</code> without receiving professor personal Telegram handles. Inbox authorization enforced by <code>_professor_inbox_query()</code> on all status mutations (BR-6).</p>
+          <p>API authorization verifies professor course ownership and student enrollment before grade/assignment operations. Secrets load from <code>.env</code> via <code>Settings</code> in <code>app/core/config.py</code>; hard-coded tokens prohibited in committed source.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-5-4">
+        <h3>5.4 Software Quality Attributes <span class="id-tag">#section-5-4</span></h3>
+        <div class="content-body">
+          <p><strong>Maintainability:</strong> Domain logic centralized in <code>app/services/*</code>; bot handlers orchestrate without duplicating MongoDB query strings. FastAPI owns authoritative deadline filtering; bot defers via REST.</p>
+          <p><strong>Usability:</strong> Bilingual EN/AR with absolute label/value line separation in <code>format_faculty_card</code>, <code>format_deadline_card_html</code>, <code>format_activity_card_text</code> preventing RTL/LTR clash in Telegram rendering engine.</p>
+          <p><strong>Reliability:</strong> <code>safe_send_text()</code> and <code>safe_push_notification()</code> in <code>telegram_messaging.py</code> reduce formatting and notification failure modes; gated pushes respect <code>notifications_enabled</code>.</p>
+          <p><strong>Robustness:</strong> Normalization functions tolerate legacy field aliases (<code>date</code>/<code>due_date</code>) in <code>notification_engine.py</code>. MySQL connection failures fall back to mock faculty/activity data.</p>
+          <p><strong>Testability:</strong> DEBUG logging hooks (<code>DEBUG FETCH</code>, <code>DEBUG INSERT</code>) and <code>get_professor_inbox_query()</code> public helper support integration diagnostics.</p>
+        </div>
+      </article>
+
+      <article class="subsection-card" id="section-5-5">
+        <h3>5.5 Business Rules <span class="id-tag">#section-5-5</span></h3>
+        <div class="content-body">
+          <div class="req-item"><span class="req-id">BR-1</span><p>No background scheduled notification SHALL dispatch to students with <code>notifications_enabled: false</code>. Scheduled jobs query <code>{notifications_enabled: True}</code> at <code>students.find()</code> time in <code>check_deadlines_job</code> and companion cron handlers.</p></div>
+          <div class="req-item"><span class="req-id">BR-2</span><p>No real-time event push SHALL dispatch unless <code>safe_push_notification()</code> confirms <code>notifications_enabled == True</code> for the target student document.</p></div>
+          <div class="req-item"><span class="req-id">BR-3</span><p>No more than one pending <code>professor_messages</code> document per <code>(prof_target_id, category, student_telegram_id)</code> within any rolling one-hour window—enforced by <code>save_professor_message()</code> count guard.</p></div>
+          <div class="req-item"><span class="req-id">BR-4</span><p>API and UI SHALL NOT present deadlines whose end-of-day datetime (<code>23:59:59</code> on due date) has passed—enforced in FastAPI <code>get_deadlines()</code> and <code>check_deadlines_job</code> (<code>diff_hours &lt;= 0</code> skip).</p></div>
+          <div class="req-item"><span class="req-id">BR-5</span><p>No duplicate <code>activity_registrations</code> for the same <code>(activity_id, student_id)</code> pair—enforced by <code>join_activity()</code> pre-insert lookup.</p></div>
+          <div class="req-item"><span class="req-id">BR-6</span><p>Only professors whose document satisfies <code>_professor_inbox_query(professor_doc)</code> MAY mutate inbox message status via <code>apply_professor_message_action()</code>.</p></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ───────────── SECTION 6 ───────────── -->
+    <section class="section-block" id="section-6" aria-labelledby="heading-section-6">
+      <h2 class="section-heading" id="heading-section-6">
+        <span class="section-num">6</span> Other Requirements
+      </h2>
+
+      <article class="subsection-card" id="section-6-body">
+        <h3>6.0 Additional Requirements <span class="id-tag">#section-6</span></h3>
+        <div class="content-body">
+          <p><strong>6.1 Regulatory and Institutional Compliance.</strong> Student grades, attendance records, and professor inbox messages constitute sensitive academic data under university governance policies. All authoritative persistence SHALL remain on institution-controlled MongoDB infrastructure. Telegram message payloads SHALL contain only minimum necessary fields. Audit trails for inbox actions are preserved via <code>professor_messages.responded_at</code> and <code>status</code> transitions.</p>
+          <p><strong>6.2 Localization Beyond EN/AR.</strong> Version 1.0 supports bilingual EN/AR exclusively via <code>language_pref</code> and <code>context.user_data['lang']</code>. Additional locales are deferred. All user-visible cards implementing RTL/LTR line isolation (faculty, deadlines, activities) SHALL maintain separate label and value lines regardless of language selection.</p>
+          <p><strong>6.3 Database Indexing Recommendations.</strong> Production deployments SHOULD create compound indexes: <code>sent_notifications_log</code> on <code>(student_id, notification_id)</code>; <code>professor_messages</code> on <code>(prof_target_id, status, timestamp)</code>; <code>deadline_reminders</code> on <code>(deadline_id, student_id)</code>; <code>activity_registrations</code> on <code>(activity_id, student_id)</code> unique; <code>students</code> on <code>telegram_id</code> unique sparse.</p>
+          <p><strong>6.4 Deployment Checklist.</strong> Operators SHALL: (1) configure <code>.env</code> with <code>MONGO_URI</code>, <code>TELEGRAM_BOT_TOKEN</code>, <code>API_BASE_URL</code>; (2) run <code>seed_db.py</code>; (3) start Uvicorn for <code>app/main.py</code>; (4) start <code>bot_runner.py</code> with <code>python-telegram-bot[job-queue]</code> installed; (5) verify <code>post_init</code> registers four JobQueue jobs; (6) confirm <code>sent_notifications_log</code> collection exists post-first-alert.</p>
+          <p><strong>6.5 Administrative Dashboard.</strong> Optional Streamlit <code>admin_dashboard.py</code> provides analytics visualization over MongoDB collections. Not required for student/professor Telegram acceptance but SHOULD be available for committee demonstration of operational metrics.</p>
+          <p><strong>6.6 Static SRS Viewer.</strong> This document (<code>static/srs.html</code>) SHALL be served by FastAPI static file mounting or dedicated route alongside other Mini App assets for committee review without external dependencies.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ───────────── APPENDICES ───────────── -->
+    <section class="section-block appendix-block" id="appendix-a" aria-labelledby="heading-appendix-a">
+      <h2 class="section-heading" id="heading-appendix-a">
+        <span class="section-num">A</span> Appendix A — Glossary
+      </h2>
+      <article class="subsection-card">
+        <div class="content-body">
+          <table class="glossary-table">
+            <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+            <tbody>
+              <tr><td><strong>ASGI</strong></td><td>Asynchronous Server Gateway Interface — Python standard for async web servers (Uvicorn) hosting FastAPI alongside the bot asyncio event loop.</td></tr>
+              <tr><td><strong>ConversationHandler</strong></td><td>python-telegram-bot finite state machine mapping Telegram updates to handlers across states like <code>MAIN_MENU</code>, <code>WAITING_FOR_DEPT</code>, <code>EXPECTING_PROF_MESSAGE</code>, <code>PROF_MENU</code>, <code>STUDENT_ACTIVITIES_MENU</code>.</td></tr>
+              <tr><td><strong>JobQueue</strong></td><td>PTB scheduler (APScheduler-backed) in <code>post_init()</code> executing <code>check_deadlines_job</code>, <code>check_attendance_job</code>, <code>check_lost_found_job</code>, <code>check_academic_risk_job</code> on timer intervals (600s, 14400s, 300s, 43200s).</td></tr>
+              <tr><td><strong>RTL/LTR Alignment</strong></td><td>Right-to-Left / Left-to-Right text directionality; UniBot separates Arabic labels and Latin values onto distinct physical lines in Telegram cards to prevent bidirectional rendering corruption.</td></tr>
+              <tr><td><strong>sent_notifications_log</strong></td><td>MongoDB collection storing <code>{student_id, notification_id, timestamp}</code> for persistent deadline alert deduplication across bot restarts—replacing in-memory cache amnesia.</td></tr>
+              <tr><td><strong>Local-Part Regex</strong></td><td>MongoDB <code>$regex</code> matching email local-part before <code>@</code> in <code>_professor_inbox_query()</code>, resolving cross-domain faculty-directory vs professor-login email mismatches.</td></tr>
+              <tr><td><strong>MongoDB Collections</strong></td><td>Document stores: <code>students</code>, <code>professors</code>, <code>deadlines</code>, <code>professor_messages</code>, <code>deadline_reminders</code>, <code>sent_notifications_log</code>, <code>activity_registrations</code>, <code>course_announcements</code>, <code>enrollments</code>, <code>risk_history</code>, <code>attendance_sessions</code>, <code>prof_assignments</code>, <code>prof_quizzes</code>, <code>lost_and_found</code>, <code>rate_limits</code>.</td></tr>
+              <tr><td><strong>PTB</strong></td><td>python-telegram-bot — async library powering <code>app/bot_runner.py</code>.</td></tr>
+              <tr><td><strong>prof_target_id</strong></td><td>String faculty-directory identifier stored in <code>professor_messages</code> linking student messages to directory entries independent of email domain.</td></tr>
+              <tr><td><strong>safe_push_notification</strong></td><td>Async helper in <code>telegram_messaging.py</code> gating outbound pushes on <code>students.notifications_enabled</code> before <code>bot.send_message</code>.</td></tr>
+              <tr><td><strong>WebApp / Mini App</strong></td><td>Telegram-embedded HTML (<code>grades.html</code>, <code>quiz.html</code>, <code>attendance-live.html</code>) launched via <code>WebAppInfo</code>.</td></tr>
+              <tr><td><strong>UniBot</strong></td><td>Product name for the Advanced Academic Micro-Services Ecosystem graduation project at FCAI, Assiut University.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section class="section-block appendix-block" id="appendix-b" aria-labelledby="heading-appendix-b">
+      <h2 class="section-heading" id="heading-appendix-b">
+        <span class="section-num">B</span> Appendix B — Analysis Models
+      </h2>
+      <article class="subsection-card">
+        <div class="content-body">
+          <h4>B.1 System Architecture — Communication and Persistence Cascades</h4>
+          <p>UniBot implements a <strong>four-tier logical architecture</strong> with Telegram as the sole end-user client.</p>
+          <p><strong>Tier 1 — Client Layer.</strong> Students and professors interact through official Telegram clients generating Update objects: text messages, callback queries, documents, locations, voice notes, poll answers, and WebApp payloads.</p>
+          <p><strong>Tier 2 — Bot Orchestration Layer (<code>app/bot_runner.py</code>).</strong> The <code>Application</code> receives updates via long-polling. The <code>ConversationHandler</code> dispatches to role-specific handlers. Async handlers use: (a) direct MongoDB via <code>db_instance</code>; (b) REST via <code>httpx.AsyncClient</code>; (c) Telegram API emission. <code>JobQueue</code> runs scheduled jobs concurrently within the same process.</p>
+          <p><strong>Tier 3 — API Gateway (<code>app/main.py</code>).</strong> FastAPI exposes <code>/api/*</code> REST endpoints and serves Mini App static assets. Authoritative writes for OTP, deadlines filtering/sorting, announcements, and notification preferences occur here.</p>
+          <p><strong>Tier 4 — Data Persistence.</strong> MongoDB stores transactional documents. Optional MySQL supplements faculty/activities. Local filesystem holds FAISS indexes and gradebook files.</p>
+          <p><strong>Primary Control Flows:</strong></p>
+          <ol>
+            <li><strong>Menu read flow:</strong> Telegram → Bot Handler → <code>httpx GET /api/...</code> → FastAPI → MongoDB → JSON → formatted card → <code>edit_message_text</code> → Client.</li>
+            <li><strong>Callback mutation flow:</strong> Telegram → <code>CallbackQueryHandler</code> → service function → MongoDB write → optional <code>safe_push_notification</code> → Client.</li>
+            <li><strong>Scheduled alert flow:</strong> JobQueue → <code>check_deadlines_job</code> → MongoDB (<code>students</code>, <code>deadlines</code>, <code>sent_notifications_log</code>, <code>deadline_reminders</code>) → dedup check → <code>bot.send_message</code> → Client.</li>
+            <li><strong>Professor broadcast flow:</strong> Telegram → Professor handler → <code>POST /api/professor/send-announcement</code> → <code>course_announcements.insert_one</code> → enrolled telegram IDs → <code>safe_push_notification</code> loop → Student Clients.</li>
+          </ol>
+
+          <h4>B.2 Professor Messaging State Machine (Informative)</h4>
+          <pre class="state-diagram">[Faculty Card] --msgprof_{id}--> [Category Picker] --msgcat_{cat}--> [EXPECTING_PROF_MESSAGE]
+       ^                                    |                                    |
+       |                                    |                                    v
+  dept_back                          msgprof_cancel                    [professor_messages INSERT]
+       |                                    |                                    |
+       v                                    v                                    v
+[Department Picker]                  [Cancelled]                    [Professor Inbox Queue]
+                                                                          |
+                                                    promsg_accept/reject/office
+                                                                          |
+                                                                          v
+                                                              [safe_push_notification --> Student]</pre>
+
+          <h4>B.3 Deadline Alert Deduplication Model (Informative)</h4>
+          <pre class="state-diagram">JobQueue (600s) --> check_deadlines_job
+                         |
+                         +--> For each (student, deadline):
+                                  |
+                                  +--> Compute window (new|48h|24h|24h_custom|2h)
+                                  |
+                                  +--> Query sent_notifications_log(student_id, notification_id)
+                                  |         |
+                                  |         +-- EXISTS --> SKIP (anti-amnesia)
+                                  |         |
+                                  |         +-- NOT EXISTS --> send_message --> INSERT log</pre>
+        </div>
+      </article>
+    </section>
+
+    <section class="section-block appendix-block" id="appendix-c" aria-labelledby="heading-appendix-c">
+      <h2 class="section-heading" id="heading-appendix-c">
+        <span class="section-num">C</span> Appendix C — To Be Determined List
+      </h2>
+      <article class="subsection-card">
+        <div class="content-body">
+          <p>The following items are explicitly deferred from Version 1.0 acceptance criteria. They are documented for future roadmap planning and committee Q&amp;A transparency.</p>
+          <table class="glossary-table">
+            <thead><tr><th>ID</th><th>Deferred Item</th><th>Rationale</th></tr></thead>
+            <tbody>
+              <tr><td>TBD-1</td><td>Production SMTP OTP delivery</td><td>Development mode uses <code>send_otp_email()</code> console output; production mail server integration pending institutional IT provisioning.</td></tr>
+              <tr><td>TBD-2</td><td>Registrar ERP / Banner SIS synchronization</td><td>Requires official university API access beyond graduation project scope.</td></tr>
+              <tr><td>TBD-3</td><td>Native iOS/Android standalone applications</td><td>Telegram Mini Apps provide sufficient mobile UX for Version 1.0 demonstration.</td></tr>
+              <tr><td>TBD-4</td><td>LMS synchronization (Moodle, Blackboard)</td><td>No institutional LMS API credentials available; manual course seeding via <code>seed_db.py</code> suffices.</td></tr>
+              <tr><td>TBD-5</td><td>Multi-tenant multi-university deployment</td><td>Single-institution Assiut University deployment assumed; schema lacks tenant isolation fields.</td></tr>
+              <tr><td>TBD-6</td><td>Compound MongoDB index auto-migration</td><td>Indexes recommended in Section 6.3 but not enforced by application startup; manual DBA creation required.</td></tr>
+              <tr><td>TBD-7</td><td>Webhook-mode Telegram deployment</td><td>Long-polling used in development; production webhook with TLS termination deferred to deployment guide.</td></tr>
+              <tr><td>TBD-8</td><td>REQ tag synchronization in <code>SRS_FINAL.md</code></td><td>Markdown source retains REQ-1..REQ-19 numbering; this HTML viewer uses domain-prefixed tags (REQ-Faculty-*, REQ-Inbox-*, REQ-Cron-*) for defense traceability.</td></tr>
+            </tbody>
+          </table>
+          <h4>Revision History</h4>
+          <table class="seq-table">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td>1.0</td><td>2026</td><td>Ahmed Osama Fathy</td><td>Approved SRS — complete IEEE 830-1998 structured specification for UniBot graduation project with populated HTML viewer.</td></tr>
+            </tbody>
+          </table>
+          <p style="margin-top:1.5rem;font-style:italic;color:var(--text-muted);">End of Document — SOFTWARE REQUIREMENTS SPECIFICATION (SRS) Version 1.0 Approved</p>
+        </div>
+      </article>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  /* Highlight active sidebar link on scroll */
+  (function () {
+    const links = document.querySelectorAll('.nav-link, .nav-group-title a');
+    const sections = [];
+    links.forEach(function (link) {
+      const id = link.getAttribute('href');
+      if (id && id.startsWith('#')) {
+        const el = document.querySelector(id);
+        if (el) sections.push({ id: id, el: el, link: link });
+      }
+    });
+
+    function onScroll() {
+      let current = null;
+      const scrollY = window.scrollY + 120;
+      sections.forEach(function (s) {
+        if (s.el.offsetTop <= scrollY) current = s;
+      });
+      links.forEach(function (l) { l.classList.remove('active'); });
+      if (current && current.link.classList.contains('nav-link')) {
+        current.link.classList.add('active');
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+
+</body>
+</html>

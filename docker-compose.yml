@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: college_assistant_db
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - college-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: college_assistant_api
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017
+      - PROJECT_NAME=College Assistant Chatbot
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      # Add SMTP details here for real email OTP delivery if needed
+      - SMTP_HOST=
+      - SMTP_PORT=587
+      - SMTP_USER=
+      - SMTP_PASSWORD=
+      - SMTP_FROM=
+    volumes:
+      - bot-data:/app/temp_data
+    networks:
+      - college-network
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: college_assistant_bot
+    restart: always
+    command: ["python", "-m", "app.bot_runner"]
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - API_BASE_URL=http://api:8000/api
+    volumes:
+      - bot-data:/app/temp_data
+    networks:
+      - college-network
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  mongo-data:
+  bot-data:
+
+networks:
+  college-network:
+    driver: bridge

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Secure Quiz</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f172a);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #2563eb);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+      --card: rgba(255, 255, 255, 0.06);
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    .meta { color: var(--hint); font-size: 0.85rem; margin-bottom: 16px; }
+    .timer {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .question { font-weight: 600; margin-bottom: 12px; line-height: 1.4; }
+    .option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 12px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .option.selected {
+      border-color: var(--btn);
+      background: rgba(37, 99, 235, 0.2);
+    }
+    .primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--btn);
+      color: var(--btn-text);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .warn { color: var(--danger); font-size: 0.85rem; margin-top: 12px; }
+    #status { color: var(--hint); text-align: center; margin-top: 24px; }
+    .hidden { display: none !important; }
+    .locked-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 70vh;
+      text-align: center;
+      gap: 16px;
+      padding: 24px 12px;
+    }
+    #quizView.hidden {
+      display: none !important;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #lockedView.hidden {
+      display: none !important;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .locked-message {
+      font-size: 1.05rem;
+      line-height: 1.5;
+      max-width: 320px;
+    }
+  </style>
+</head>
+<body>
+  <div id="lockedView" class="locked-view hidden">
+    <p class="locked-message">
+      ❌ You have already completed this quiz, or your attempt was locked due to leaving the screen.
+    </p>
+    <button class="primary" id="closeBtn" type="button" style="max-width: 240px;">Close</button>
+  </div>
+
+  <div id="quizView">
+    <h1 id="title">Loading quiz…</h1>
+    <div class="meta" id="meta"></div>
+    <div class="timer hidden" id="timer">⏱ --:--</div>
+    <div id="questions"></div>
+    <button class="primary hidden" id="submitBtn" type="button">Submit Quiz</button>
+    <p class="warn">Leaving this screen or switching apps will auto-submit and lock your attempt.</p>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const quizId = (params.get("quiz_id") || "").trim();
+    const userIdRaw = (params.get("user_id") || "").trim();
+    const studentId = Number.parseInt(userIdRaw, 10);
+
+    function resolveApiBase() {
+      let base = (params.get("api_base") || "").trim().replace(/\/$/, "");
+      if (!base) {
+        return `${window.location.origin}/api`;
+      }
+      if (!/^https?:\/\//i.test(base)) {
+        const prefix = base.startsWith("/") ? "" : "/";
+        return `${window.location.origin}${prefix}${base}`.replace(/\/$/, "");
+      }
+      return base;
+    }
+
+    const apiBase = resolveApiBase();
+
+    function buildQuizRequestUrl() {
+      const base = apiBase.endsWith("/") ? apiBase : `${apiBase}/`;
+      const url = new URL(`quizzes/${encodeURIComponent(quizId)}`, base);
+      url.searchParams.set("student_id", String(studentId));
+      url.searchParams.set("user_id", String(studentId));
+      return url.toString();
+    }
+
+    let quizData = null;
+    let currentAnswers = [];
+    let currentIndex = 0;
+    let submitted = false;
+    let quizActive = false;
+    let isCheatHandled = false;
+    let timerInterval = null;
+    let endsAt = null;
+
+    function ensureFullScreen() {
+      if (tg) {
+        tg.ready();
+        tg.expand();
+      }
+    }
+
+    function setStatus(msg) {
+      document.getElementById("status").textContent = msg || "";
+    }
+
+    function answersPayload() {
+      return currentAnswers.map((a) => ({
+        question_index: a.question_index,
+        option_id: a.option_id,
+      }));
+    }
+
+    function buildSubmitUrl() {
+      const base = apiBase.endsWith("/") ? apiBase.slice(0, -1) : apiBase;
+      return `${base}/quizzes/submit`;
+    }
+
+    function buildSubmitBody(reason) {
+      return JSON.stringify({
+        quiz_id: quizId,
+        student_id: studentId,
+        answers: answersPayload(),
+        reason: reason || "completed",
+      });
+    }
+
+    function showLockedScreen() {
+      quizActive = false;
+      quizData = null;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+
+      const quizView = document.getElementById("quizView");
+      quizView.classList.add("hidden");
+      quizView.style.display = "none";
+      quizView.setAttribute("aria-hidden", "true");
+
+      const lockedView = document.getElementById("lockedView");
+      lockedView.classList.remove("hidden");
+      lockedView.style.display = "flex";
+      lockedView.setAttribute("aria-hidden", "false");
+
+      if (tg) {
+        tg.ready();
+        if (tg.MainButton) tg.MainButton.hide();
+      }
+      document.getElementById("closeBtn").onclick = () => {
+        if (tg) tg.close();
+      };
+    }
+
+    function submitQuizReliable(reason, options = {}) {
+      const { showUi = true } = options;
+      if (submitted) return Promise.resolve(false);
+      submitted = true;
+      if (timerInterval) clearInterval(timerInterval);
+
+      const url = buildSubmitUrl();
+      const body = buildSubmitBody(reason);
+      const isCheating = reason === "cheating_detected";
+
+      if (isCheating && navigator.sendBeacon) {
+        const blob = new Blob([body], { type: "application/json" });
+        navigator.sendBeacon(url, blob);
+      }
+
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (res.status === 403 || res.status === 409) {
+              if (showUi) showLockedScreen();
+              return false;
+            }
+            throw new Error(data.detail || "Submit failed");
+          }
+          if (showUi) {
+            if (isCheating) {
+              setStatus("Quiz locked due to anti-cheat policy.");
+            } else {
+              setStatus(`Submitted: ${data.correct}/${data.total} correct.`);
+            }
+            document.getElementById("submitBtn").disabled = true;
+            setTimeout(() => {
+              if (tg) tg.close();
+            }, 1200);
+          }
+          return true;
+        })
+        .catch((err) => {
+          if (showUi) {
+            setStatus(err.message || "Could not submit quiz.");
+            submitted = false;
+          }
+          return false;
+        });
+    }
+
+    async function submitQuiz(reason) {
+      await submitQuizReliable(reason, { showUi: true });
+    }
+
+    function handleCheatingDetected(detail) {
+      if (isCheatHandled) return;
+      if (submitted || !quizActive) return;
+      isCheatHandled = true;
+
+      console.warn("Anti-cheat:", detail || "Cheating detected");
+      submitQuizReliable("cheating_detected", { showUi: false });
+      alert("⚠️ Anti-Cheat Warning: Cheating detected! Your quiz is being submitted immediately.");
+      setStatus("Quiz locked due to anti-cheat policy.");
+      document.getElementById("submitBtn").disabled = true;
+      setTimeout(() => {
+        if (tg) tg.close();
+      }, 800);
+    }
+
+    function initAntiCheatListeners() {
+      if (window.Telegram?.WebApp?.onEvent) {
+        window.Telegram.WebApp.onEvent("viewportChanged", function () {
+          if (!window.Telegram.WebApp.isExpanded) {
+            console.log("Minimization exploit detected!");
+            handleCheatingDetected("Mini App minimized via swipe-down.");
+          }
+        });
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          handleCheatingDetected("Student switched apps or minimized Telegram.");
+        }
+      });
+
+      window.addEventListener("pagehide", () => {
+        handleCheatingDetected("Page hidden (iOS fallback).");
+      });
+    }
+
+    initAntiCheatListeners();
+
+    function updateTimer() {
+      if (!endsAt) return;
+      const left = Math.max(0, endsAt - Date.now());
+      const mins = Math.floor(left / 60000);
+      const secs = Math.floor((left % 60000) / 1000);
+      document.getElementById("timer").textContent =
+        `⏱ ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      if (left <= 0) {
+        submitQuiz("completed");
+      }
+    }
+
+    function renderQuestion() {
+      const container = document.getElementById("questions");
+      container.innerHTML = "";
+      if (!quizData || !quizData.questions?.length) return;
+
+      const q = quizData.questions[currentIndex];
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const title = document.createElement("div");
+      title.className = "question";
+      title.textContent = `Q${currentIndex + 1}. ${q.question}`;
+      card.appendChild(title);
+
+      const selected = currentAnswers.find((a) => a.question_index === q.question_index);
+
+      q.options.forEach((opt, optIdx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option" + (selected?.option_id === optIdx ? " selected" : "");
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          quizActive = true;
+          const existing = currentAnswers.findIndex((a) => a.question_index === q.question_index);
+          const entry = { question_index: q.question_index, option_id: optIdx };
+          if (existing >= 0) currentAnswers[existing] = entry;
+          else currentAnswers.push(entry);
+          renderQuestion();
+        });
+        card.appendChild(btn);
+      });
+
+      container.appendChild(card);
+
+      const submitBtn = document.getElementById("submitBtn");
+      if (currentIndex < quizData.questions.length - 1) {
+        submitBtn.textContent = "Next Question";
+        submitBtn.classList.remove("hidden");
+        submitBtn.onclick = () => {
+          quizActive = true;
+          if (!currentAnswers.some((a) => a.question_index === q.question_index)) {
+            alert("Please select an answer.");
+            return;
+          }
+          currentIndex += 1;
+          renderQuestion();
+        };
+      } else {
+        submitBtn.textContent = "Submit Quiz";
+        submitBtn.classList.remove("hidden");
+        submitBtn.onclick = () => {
+          quizActive = true;
+          if (!currentAnswers.some((a) => a.question_index === q.question_index)) {
+            alert("Please select an answer.");
+            return;
+          }
+          submitQuiz("completed");
+        };
+      }
+    }
+
+    async function loadQuiz() {
+      if (!quizId || !Number.isFinite(studentId) || studentId < 1) {
+        setStatus("Missing or invalid quiz_id / user_id in URL.");
+        return;
+      }
+
+      try {
+        const res = await fetch(buildQuizRequestUrl());
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 403) {
+          showLockedScreen();
+          return;
+        }
+
+        if (!res.ok) {
+          const detail = data.detail;
+          const message = Array.isArray(detail)
+            ? detail.map((item) => item.msg || JSON.stringify(item)).join("; ")
+            : (detail || "Failed to load quiz");
+          throw new Error(message);
+        }
+
+        quizData = data;
+        if (!quizData.questions?.length) {
+          showLockedScreen();
+          return;
+        }
+
+        document.getElementById("title").textContent = data.title || "Quiz";
+        document.getElementById("meta").textContent =
+          `${data.course_code || ""} · ${data.question_count} question(s)`;
+
+        if (data.duration_minutes) {
+          document.getElementById("timer").classList.remove("hidden");
+          endsAt = Date.now() + data.duration_minutes * 60 * 1000;
+          timerInterval = setInterval(updateTimer, 1000);
+          updateTimer();
+        }
+
+        renderQuestion();
+        setStatus("");
+        ensureFullScreen();
+      } catch (err) {
+        setStatus(err.message || "Could not load quiz.");
+      }
+    }
+
+    loadQuiz();
+  </script>
+</body>
+</html>

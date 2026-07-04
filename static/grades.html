@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>درجاتي | Grades</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            portal: {
+              500: '#6366f1',
+              600: '#4f46e5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #4f46e5);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --secondary: var(--tg-theme-secondary-bg-color, #111827);
+    }
+    body {
+      background: radial-gradient(1200px 600px at 50% -10%, rgba(79, 70, 229, 0.25), transparent),
+                  var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', Tahoma, system-ui, sans-serif;
+    }
+    .ring-chart { transform: rotate(-90deg); }
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.25s ease;
+      opacity: 0;
+    }
+    .accordion-content.open {
+      max-height: 420px;
+      opacity: 1;
+    }
+    .tab-active {
+      background: var(--btn);
+      color: var(--btn-text);
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.35);
+    }
+    .gpa-card {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      backdrop-filter: blur(12px);
+    }
+    .gpa-card-cumulative {
+      box-shadow: 0 0 32px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .gpa-card-term {
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.15), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .gpa-value-glow {
+      text-shadow: 0 0 18px rgba(129, 140, 248, 0.55);
+    }
+    .grade-badge-a { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .grade-badge-b { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+    .grade-badge-c { background: rgba(234, 179, 8, 0.15); color: #facc15; }
+    .grade-badge-d { background: rgba(249, 115, 22, 0.15); color: #fb923c; }
+    .grade-badge-f { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+  </style>
+</head>
+<body class="min-h-screen pb-8">
+  <div id="app" class="max-w-lg mx-auto px-4 pt-4">
+    <header class="rounded-3xl p-5 mb-4 border border-white/10 bg-white/5 backdrop-blur-md">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-[var(--hint)]">University Portal</p>
+          <h1 id="studentName" class="text-xl font-bold">درجاتي</h1>
+          <p id="studentMeta" class="text-sm text-[var(--hint)] mt-1"></p>
+        </div>
+        <button id="langToggle" type="button" class="text-xs px-3 py-1.5 rounded-full border border-white/15">EN</button>
+      </div>
+
+      <div class="flex items-center gap-5">
+        <div class="relative w-28 h-28 shrink-0">
+          <svg class="w-28 h-28 ring-chart" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" />
+            <circle id="scoreRing" cx="60" cy="60" r="52" fill="none" stroke="var(--btn)" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="overallScore" class="text-2xl font-extrabold leading-none gpa-value-glow">—</span>
+            <span id="overallLetter" class="text-sm font-semibold text-[var(--hint)] mt-1">—</span>
+          </div>
+        </div>
+        <div class="flex-1">
+          <p id="overallLabel" class="text-sm text-[var(--hint)] mb-1">Term GPA</p>
+          <p id="overallCaption" class="text-base font-medium leading-snug">Select a level and term to explore your courses.</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- GPA summary strip (above level/term tabs) -->
+    <section id="gpaStrip" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+      <div class="gpa-card gpa-card-cumulative rounded-2xl p-4">
+        <p id="cumulativeGpaLabel" class="text-[10px] uppercase tracking-widest text-[var(--hint)] mb-2">Cumulative GPA</p>
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <p id="cumulativeGpaPct" class="text-3xl font-extrabold gpa-value-glow leading-none">—</p>
+            <p id="cumulativeGpaScale" class="text-xs text-[var(--hint)] mt-1.5">— / 4.0</p>
+          </div>
+          <span id="cumulativeGpaLetter" class="px-3 py-1 rounded-full text-sm font-bold grade-badge-b">—</span>
+        </div>
+      </div>
+      <div class="gpa-card gpa-card-term rounded-2xl p-4">
+        <p id="termGpaLabel" class="text-[10px] uppercase tracking-widest text-[var(--hint)] mb-2">Term GPA</p>
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <p id="termGpaPct" class="text-3xl font-extrabold gpa-value-glow leading-none">—</p>
+            <p id="termGpaScale" class="text-xs text-[var(--hint)] mt-1.5">— / 4.0</p>
+          </div>
+          <span id="termGpaLetter" class="px-3 py-1 rounded-full text-sm font-bold grade-badge-b">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="mb-4">
+      <p id="levelLabel" class="text-xs font-semibold text-[var(--hint)] mb-2 uppercase tracking-wide">Academic Level</p>
+      <div id="levelTabs" class="grid grid-cols-3 gap-2"></div>
+    </section>
+
+    <section class="mb-5">
+      <p id="termLabel" class="text-xs font-semibold text-[var(--hint)] mb-2 uppercase tracking-wide">Term</p>
+      <div id="termTabs" class="grid grid-cols-2 gap-2"></div>
+    </section>
+
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="coursesTitle" class="text-lg font-bold">Courses</h2>
+        <span id="courseCount" class="text-xs text-[var(--hint)]"></span>
+      </div>
+      <div id="courseList" class="space-y-3"></div>
+    </section>
+
+    <p id="status" class="text-center text-sm text-[var(--hint)] mt-8 hidden"></p>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      document.documentElement.style.setProperty('--bg', tg.themeParams.bg_color || '#0b1220');
+      document.documentElement.style.setProperty('--text', tg.themeParams.text_color || '#f8fafc');
+      document.documentElement.style.setProperty('--hint', tg.themeParams.hint_color || '#94a3b8');
+      document.documentElement.style.setProperty('--btn', tg.themeParams.button_color || '#4f46e5');
+      document.documentElement.style.setProperty('--btn-text', tg.themeParams.button_text_color || '#fff');
+      document.documentElement.style.setProperty('--secondary', tg.themeParams.secondary_bg_color || '#111827');
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    let uiLang = (params.get('lang') || 'ar').toLowerCase() === 'en' ? 'en' : 'ar';
+
+    const DEFAULT_WEIGHTS = { quiz: 10, practical: 15, midterm: 25, final: 50 };
+
+    function resolveTelegramId() {
+      const fromQuery = params.get('telegram_id');
+      if (fromQuery) return fromQuery;
+      const unsafe = tg?.initDataUnsafe?.user?.id;
+      return unsafe ? String(unsafe) : null;
+    }
+
+    function resolveApiBase() {
+      let base = (params.get('api_base') || '').trim().replace(/\/$/, '');
+      if (!base) return `${window.location.origin}/api`;
+      if (!/^https?:\/\//i.test(base)) {
+        const prefix = base.startsWith('/') ? '' : '/';
+        return `${window.location.origin}${prefix}${base}`.replace(/\/$/, '');
+      }
+      return base;
+    }
+
+    const apiBase = resolveApiBase();
+    let portalData = null;
+    let selectedLevel = '1';
+    let selectedTerm = '1';
+
+    const i18n = {
+      ar: {
+        termGpaRing: 'معدل الترم',
+        cumulativeGpa: 'التقدير العام',
+        termGpa: 'معدل الترم',
+        level: 'المستوى الدراسي',
+        term: 'الترم',
+        courses: 'المقررات',
+        courseCount: (n) => `${n} مقررات`,
+        selectHint: 'اختر المستوى والترم لاستعراض درجاتك.',
+        quiz: 'اختبارات',
+        midterm: 'منتصف الفصل',
+        practical: 'عملي',
+        final: 'نهائي',
+        breakdown: 'تفاصيل التقييم',
+        loading: 'جاري تحميل الدرجات…',
+        error: 'تعذر تحميل الدرجات. يرجى تسجيل الدخول من البوت أولاً.',
+        gpaScale: (v) => `${v} / 4.0`,
+      },
+      en: {
+        termGpaRing: 'Term GPA',
+        cumulativeGpa: 'Cumulative GPA',
+        termGpa: 'Term GPA',
+        level: 'Academic Level',
+        term: 'Term',
+        courses: 'Courses',
+        courseCount: (n) => `${n} courses`,
+        selectHint: 'Select a level and term to explore your courses.',
+        quiz: 'Quizzes',
+        midterm: 'Midterm',
+        practical: 'Practical',
+        final: 'Final',
+        breakdown: 'Score Breakdown',
+        loading: 'Loading grades…',
+        error: 'Could not load grades. Please log in via the bot first.',
+        gpaScale: (v) => `${v} / 4.0`,
+      },
+    };
+
+    function t(key) {
+      return i18n[uiLang][key];
+    }
+
+    function gradeBadgeClass(letter) {
+      const l = (letter || 'F').charAt(0).toUpperCase();
+      if (l === 'A') return 'grade-badge-a';
+      if (l === 'B') return 'grade-badge-b';
+      if (l === 'C') return 'grade-badge-c';
+      if (l === 'D') return 'grade-badge-d';
+      return 'grade-badge-f';
+    }
+
+    function normalizeComponent(component, key, weights) {
+      if (component && typeof component === 'object' && 'score' in component) {
+        return {
+          score: Number(component.score) || 0,
+          max: Number(component.max) || weights[key] || DEFAULT_WEIGHTS[key],
+        };
+      }
+      const max = weights[key] || DEFAULT_WEIGHTS[key];
+      const pct = Number(component) || 0;
+      return { score: Math.round((pct / 100) * max * 10) / 10, max };
+    }
+
+    function setRing(score) {
+      const ring = document.getElementById('scoreRing');
+      const circumference = 2 * Math.PI * 52;
+      const pct = Math.max(0, Math.min(100, Number(score) || 0));
+      const offset = circumference - (pct / 100) * circumference;
+      ring.style.strokeDasharray = `${circumference}`;
+      ring.style.strokeDashoffset = `${offset}`;
+    }
+
+    function renderGpaCards() {
+      const cumulative = portalData?.cumulative_gpa || portalData?.cumulative || {};
+      const cumPct = cumulative.percentage ?? cumulative.overall_score ?? 0;
+      const cumScale = cumulative.scale_4_0 ?? null;
+      const cumLetter = cumulative.letter_grade || '—';
+
+      document.getElementById('cumulativeGpaPct').textContent = `${cumPct}%`;
+      document.getElementById('cumulativeGpaScale').textContent =
+        cumScale != null ? t('gpaScale')(cumScale) : '—';
+      const cumBadge = document.getElementById('cumulativeGpaLetter');
+      cumBadge.textContent = cumLetter;
+      cumBadge.className = `px-3 py-1 rounded-full text-sm font-bold ${gradeBadgeClass(cumLetter)}`;
+
+      updateTermGpaDisplay();
+    }
+
+    function updateTermGpaDisplay() {
+      const term = portalData?.levels?.[selectedLevel]?.terms?.[selectedTerm];
+      const termGpa = term?.term_gpa || {};
+      const pct = termGpa.percentage ?? term?.overall_score ?? 0;
+      const scale = termGpa.scale_4_0 ?? null;
+      const letter = termGpa.letter_grade || term?.letter_grade || '—';
+
+      document.getElementById('termGpaPct').textContent = `${pct}%`;
+      document.getElementById('termGpaScale').textContent =
+        scale != null ? t('gpaScale')(scale) : '—';
+      const termBadge = document.getElementById('termGpaLetter');
+      termBadge.textContent = letter;
+      termBadge.className = `px-3 py-1 rounded-full text-sm font-bold ${gradeBadgeClass(letter)}`;
+
+      document.getElementById('overallScore').textContent = `${pct}%`;
+      document.getElementById('overallLetter').textContent = letter;
+      setRing(pct);
+    }
+
+    function renderTabs() {
+      const levelTabs = document.getElementById('levelTabs');
+      const termTabs = document.getElementById('termTabs');
+      levelTabs.innerHTML = '';
+      termTabs.innerHTML = '';
+
+      Object.entries(portalData.levels || {}).forEach(([id, level]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `rounded-2xl py-2.5 text-sm font-semibold border border-white/10 transition ${selectedLevel === id ? 'tab-active' : 'bg-white/5 text-[var(--text)]'}`;
+        btn.textContent = uiLang === 'ar' ? level.label_ar : level.label_en;
+        btn.onclick = () => {
+          selectedLevel = id;
+          selectedTerm = '1';
+          renderTabs();
+          renderCourses();
+        };
+        levelTabs.appendChild(btn);
+      });
+
+      const level = portalData.levels[selectedLevel];
+      Object.entries(level?.terms || {}).forEach(([id, term]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `rounded-2xl py-2.5 text-sm font-semibold border border-white/10 transition ${selectedTerm === id ? 'tab-active' : 'bg-white/5 text-[var(--text)]'}`;
+        btn.textContent = uiLang === 'ar' ? term.label_ar : term.label_en;
+        btn.onclick = () => {
+          selectedTerm = id;
+          renderTabs();
+          renderCourses();
+        };
+        termTabs.appendChild(btn);
+      });
+    }
+
+    function renderCourses() {
+      const term = portalData.levels?.[selectedLevel]?.terms?.[selectedTerm];
+      const list = document.getElementById('courseList');
+      const weights = portalData.grading_weights || DEFAULT_WEIGHTS;
+      list.innerHTML = '';
+
+      if (!term) {
+        updateTermGpaDisplay();
+        return;
+      }
+
+      updateTermGpaDisplay();
+      document.getElementById('courseCount').textContent = t('courseCount')(term.courses.length);
+
+      term.courses.forEach((course) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-white/10 bg-white/5 overflow-hidden';
+
+        const title = uiLang === 'ar' ? course.name_ar : course.name_en;
+        const header = document.createElement('button');
+        header.type = 'button';
+        header.className = 'w-full text-right px-4 py-4 flex items-center gap-3';
+        header.innerHTML = `
+          <div class="flex-1 min-w-0">
+            <p class="font-bold truncate">${title}</p>
+            <p class="text-xs text-[var(--hint)] mt-0.5">${course.code}</p>
+          </div>
+          <div class="text-left shrink-0">
+            <p class="text-lg font-extrabold">${course.total_score}/100</p>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold ${gradeBadgeClass(course.letter_grade)}">${course.letter_grade}</span>
+          </div>
+          <span class="text-[var(--hint)] text-xl transition-transform duration-300" data-chevron>›</span>
+        `;
+
+        const body = document.createElement('div');
+        body.className = 'accordion-content px-4 pb-4';
+        const bd = course.breakdown || {};
+        body.innerHTML = `
+          <p class="text-xs font-semibold text-[var(--hint)] mb-2 uppercase">${t('breakdown')}</p>
+          <div class="grid grid-cols-2 gap-2">
+            ${breakdownChip(t('quiz'), normalizeComponent(bd.quiz, 'quiz', weights))}
+            ${breakdownChip(t('practical'), normalizeComponent(bd.practical, 'practical', weights))}
+            ${breakdownChip(t('midterm'), normalizeComponent(bd.midterm, 'midterm', weights))}
+            ${breakdownChip(t('final'), normalizeComponent(bd.final, 'final', weights))}
+          </div>
+        `;
+
+        header.addEventListener('click', () => {
+          const open = body.classList.toggle('open');
+          const chevron = header.querySelector('[data-chevron]');
+          chevron.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)';
+        });
+
+        card.appendChild(header);
+        card.appendChild(body);
+        list.appendChild(card);
+      });
+    }
+
+    function breakdownChip(label, component) {
+      const score = component.score;
+      const max = component.max;
+      const pct = max > 0 ? (score / max) * 100 : 0;
+      const cls = gradeBadgeClass(
+        pct >= 90 ? 'A' : pct >= 80 ? 'B' : pct >= 70 ? 'C' : pct >= 60 ? 'D' : 'F'
+      );
+      const displayScore = Number.isInteger(score) ? score : score.toFixed(1);
+      return `<div class="rounded-xl px-3 py-2 border border-white/10 bg-black/10">
+        <p class="text-[10px] uppercase tracking-wide text-[var(--hint)]">${label}</p>
+        <p class="text-base font-bold mt-0.5">
+          <span class="inline-block px-2 py-0.5 rounded-full text-xs ${cls}">${displayScore} / ${max}</span>
+        </p>
+      </div>`;
+    }
+
+    function applyStaticLabels() {
+      document.getElementById('overallLabel').textContent = t('termGpaRing');
+      document.getElementById('cumulativeGpaLabel').textContent = t('cumulativeGpa');
+      document.getElementById('termGpaLabel').textContent = t('termGpa');
+      document.getElementById('levelLabel').textContent = t('level');
+      document.getElementById('termLabel').textContent = t('term');
+      document.getElementById('coursesTitle').textContent = t('courses');
+      document.getElementById('overallCaption').textContent = t('selectHint');
+      document.documentElement.lang = uiLang;
+      document.documentElement.dir = uiLang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('langToggle').textContent = uiLang === 'ar' ? 'EN' : 'AR';
+    }
+
+    async function loadGrades() {
+      const status = document.getElementById('status');
+      status.classList.remove('hidden');
+      status.textContent = t('loading');
+
+      const telegramId = resolveTelegramId();
+      if (!telegramId) {
+        status.textContent = t('error');
+        return;
+      }
+
+      try {
+        const url = `${apiBase}/grades?telegram_id=${encodeURIComponent(telegramId)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed');
+
+        portalData = data;
+        const student = data.student || {};
+        document.getElementById('studentName').textContent =
+          uiLang === 'ar' ? (student.name_ar || 'طالب') : (student.name_en || 'Student');
+        document.getElementById('studentMeta').textContent = student.major || '';
+
+        applyStaticLabels();
+        renderGpaCards();
+        renderTabs();
+        renderCourses();
+        status.classList.add('hidden');
+      } catch (err) {
+        status.textContent = t('error');
+        console.error(err);
+      }
+    }
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      uiLang = uiLang === 'ar' ? 'en' : 'ar';
+      applyStaticLabels();
+      if (portalData) {
+        const student = portalData.student || {};
+        document.getElementById('studentName').textContent =
+          uiLang === 'ar' ? (student.name_ar || 'طالب') : (student.name_en || 'Student');
+        renderGpaCards();
+        renderTabs();
+        renderCourses();
+      }
+    });
+
+    loadGrades();
+  </script>
+</body>
+</html>
